@@ -2209,3 +2209,20 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 - **Publicación:** Acero 360 Android **1.0.7** (`versionCode 1000007`, APK
   6,211,711 bytes, SHA-256 `16f3bb55…`); `/app/android/version.json` ya la
   entrega. El APK quedó con LOAD align `0x4000` y pasó `zipalign -P 16`.
+
+## Ronda — Acero 360 Android 1.0.8: WorkManager/R8 al arrancar (2026-11-28)
+
+- **Diagnóstico correcto:** la 1.0.7 seguía sin abrir. El teléfono de producción
+  (HONOR Magic7 Lite / BRP-NX3, Android 16) ejecutaba la 1.0.5, que no incluye
+  WorkManager. La 1.0.6 agregó WorkManager y R8 (AGP 9) eliminó el constructor
+  `<init>()` de `androidx.work.impl.WorkDatabase_Impl`; WorkManager lo crea por
+  reflexión desde `androidx.startup.InitializationProvider` **antes** de la
+  actividad, así que el proceso moría al pulsar el icono.
+- **Corrección:** reglas en `proguard-rules.pro` para conservar los constructores
+  de las bases Room y los `InputMerger` de WorkManager. Verificado en el APK:
+  `WorkDatabase_Impl.<init>()` está presente y ya no aparece como eliminado en
+  `usage.txt`.
+- **Publicación:** Acero 360 Android **1.0.8** (`versionCode 1000008`, APK
+  6,244,479 bytes, SHA-256 `e53e30f9…`); `/app/android/version.json` ya la
+  entrega. Se conservan el alineado a 16 KB y SDK 36 de la 1.0.7; en este
+  teléfono la causa real era WorkManager/R8, no el alineado.

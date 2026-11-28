@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# WorkManager crea su base Room y sus InputMerger por reflexión al arrancar.
+# Con AGP 9/R8 en modo full, sin estas reglas se borran los constructores y la
+# app se cierra al abrir con "Failed to create an instance of class
+# androidx.work.impl.WorkDatabase" (antes de mostrar la actividad).
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }

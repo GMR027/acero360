@@ -21,6 +21,11 @@ publicar actualizaciones que se instalen sobre la app existente.
 nativa alineada a páginas de 16 KB (`src-tauri/.cargo/config.toml`). Sin eso, el
 APK se instala pero la app se cierra al abrir en teléfonos con páginas de 16 KB.
 
+**WorkManager y R8:** no quites las reglas `-keep` de `proguard-rules.pro`.
+WorkManager crea su base Room por reflexión al arrancar; con AGP 9/R8 sin esas
+reglas se borra el constructor de `WorkDatabase_Impl` y la app se cierra al
+abrir, antes de mostrar la actividad.
+
 ## Desarrollo en el teléfono
 `adb connect IP:PUERTO`, `./compilar.sh --instalar`. Para probar contra un servidor local:
 `adb reverse tcp:8090 tcp:8090` y en la app «Cambiar servidor» → `http://localhost:8090`
