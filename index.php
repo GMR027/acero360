@@ -264,8 +264,10 @@ $router->post('/admin/productos/crear', 'views/admin/productos/crear.php',  'sol
 $router->get('/admin/productos/editar', 'views/admin/productos/editar.php', 'soloAdmin');
 $router->post('/admin/productos/editar','views/admin/productos/editar.php', 'soloAdmin');
 $router->post('/admin/productos/eliminar', 'views/admin/productos/eliminar.php', 'soloAdmin');
-// Exportación del catálogo completo (una tabla por negocio) a PDF.
+// Exportación del catálogo visual para distribuidores (tabloide, sin precios).
 $router->get('/admin/productos/pdf', 'views/admin/productos/pdf.php', 'soloAdmin');
+// Lista de precios por negocio (PDF) y página de respaldo para elegir el negocio.
+$router->get('/admin/productos/lista-precios', 'views/admin/productos/listaPrecios.php', 'soloAdmin');
 // Catálogo de categorías de producto (migración 051).
 $router->get('/admin/productos/categorias',           'views/admin/productos/categorias/index.php',   'soloAdmin');
 $router->post('/admin/productos/categorias',          'views/admin/productos/categorias/index.php',   'soloAdmin');
@@ -297,6 +299,8 @@ $router->get('/admin/cotizaciones/precios-cliente', 'views/admin/cotizaciones/pr
 // directas se registran sin cotización y descuentan el inventario.
 $router->get('/admin/ventas',           'views/admin/ventas/index.php',      'soloAdmin');
 $router->post('/admin/ventas',          'views/admin/ventas/index.php',      'soloAdmin');
+// Histórico de ventas: mismo listado, en modo consulta (sin pestañas ni chips de entrega).
+$router->get('/admin/ventas/historico', 'views/admin/ventas/historico.php',  'soloAdmin');
 $router->get('/admin/ventas/crear',     'views/admin/ventas/crear.php',      'soloAdmin');
 $router->post('/admin/ventas/crear',    'views/admin/ventas/crear.php',      'soloAdmin');
 $router->get('/admin/ventas/detalle',   'views/admin/ventas/detalle.php',    'soloAdmin');

@@ -81,6 +81,16 @@ $enlaces = [
         'soloEscritorio' => false,
     ],
     [
+        // Listado de consulta de todo lo vendido, hermano del histórico de
+        // cotizaciones. La operación diaria sigue en «Operación Comercial».
+        'ruta'          => '/admin/ventas/historico',
+        'icono'         => 'receipt_long',
+        'texto'         => 'Histórico de ventas',
+        'subrutas'      => false,
+        'excluir'       => [],
+        'soloEscritorio' => false,
+    ],
+    [
         'ruta'          => '/admin/clientes',
         'icono'         => 'group',
         'texto'         => 'Directorio de clientes',
@@ -97,7 +107,7 @@ $enlaces = [
         'texto'         => 'Operación Comercial',
         'subrutas'      => true,
         'prefijos'      => ['/admin/entregas-seguimiento', '/admin/ventas'],
-        'excluir'       => ['/admin/ventas/crear'],
+        'excluir'       => ['/admin/ventas/crear', '/admin/ventas/historico'],
         'soloEscritorio' => false,
     ],
     [

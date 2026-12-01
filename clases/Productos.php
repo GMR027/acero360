@@ -435,28 +435,33 @@ class Productos
     }
 
     /**
-     * Catálogo completo agrupado por empresa: alimenta el PDF
-     * "Exportar catálogo de productos".
+     * Catálogo visual agrupado por negocio: alimenta el PDF
+     * "Exportar catálogo de productos" para distribuidores.
      *
-     * A diferencia de Inventario::paraPdf(), aquí NO se filtra por existencias
-     * ni por estado: un catálogo es la oferta completa del negocio, incluidos
-     * los productos agotados (siguen siendo parte del catálogo) y los dados de
-     * baja (para poder auditar qué se dejó de vender).
+     * El catálogo es una pieza de exhibición: NO lleva precios, costos ni
+     * leyenda de IVA. Solo incluye productos ACTIVOS y los agrupa por los
+     * negocios a los que están asignados en `producto_empresa`, de modo que
+     * un producto compartido aparece en el catálogo de cada negocio.
      *
      * @return array<int, array{
-     *   id: int, nombre: string, logo: string,
-     *   productos: array<int, array{sku: string, nombre: string, precio: float, imagen: string}>,
-     *   total: float
+     *   id: int, nombre: string, logo: string, rfc: string, telefono: string,
+     *   email: string, direccion: string, ciudad: string, estado: string, cp: string,
+     *   productos: array<int, array{sku: string, nombre: string, imagen: string}>
      * }>
      */
     public static function paraPdf(): array
     {
         $resultado = self::$db->query(
-            'SELECT p.sku, p.nombre, p.precio, p.imagen,
-                    e.id AS empresa_id, e.nombre AS empresa_nombre, e.logo AS empresa_logo
+            'SELECT p.sku, p.nombre, p.imagen,
+                    e.id AS empresa_id, e.nombre AS empresa_nombre, e.logo AS empresa_logo,
+                    e.rfc AS empresa_rfc, e.telefono AS empresa_telefono,
+                    e.email AS empresa_email, e.direccion AS empresa_direccion,
+                    e.ciudad AS empresa_ciudad, e.estado AS empresa_estado,
+                    e.cp AS empresa_cp
                FROM productos p
-               JOIN empresas e ON e.id = p.empresa_id
-              WHERE e.activa = 1
+               JOIN producto_empresa pe ON pe.producto_id = p.id
+               JOIN empresas e ON e.id = pe.empresa_id
+              WHERE e.activa = 1 AND p.activo = 1
               ORDER BY ' . self::ordenPorCodigo()
         );
 
@@ -470,22 +475,75 @@ class Productos
                     'id'        => $empresaId,
                     'nombre'    => (string) $fila['empresa_nombre'],
                     'logo'      => (string) ($fila['empresa_logo'] ?? ''),
+                    'rfc'       => (string) ($fila['empresa_rfc'] ?? ''),
+                    'telefono'  => (string) ($fila['empresa_telefono'] ?? ''),
+                    'email'     => (string) ($fila['empresa_email'] ?? ''),
+                    'direccion' => (string) ($fila['empresa_direccion'] ?? ''),
+                    'ciudad'    => (string) ($fila['empresa_ciudad'] ?? ''),
+                    'estado'    => (string) ($fila['empresa_estado'] ?? ''),
+                    'cp'        => (string) ($fila['empresa_cp'] ?? ''),
                     'productos' => [],
                 ];
             }
 
-            $precio = (float) $fila['precio'];
-
             $empresas[$empresaId]['productos'][] = [
                 'sku'    => (string) ($fila['sku'] ?? ''),
                 'nombre' => (string) $fila['nombre'],
-                'precio' => $precio,
                 'imagen' => (string) ($fila['imagen'] ?? ''),
             ];
         }
 
         $resultado->free();
         return array_values($empresas);
+    }
+
+    /**
+     * Productos activos de un negocio para la "Lista de precios".
+     *
+     * A diferencia del catálogo visual, la lista de precios sí incluye el
+     * precio de lista y se exporta para un solo negocio. Un producto asignado
+     * a varios negocios aparece en la lista de cada uno.
+     *
+     * @return array{empresa: Empresas, productos: array<int, array{
+     *   sku: string, nombre: string, categoria: string, unidad: string,
+     *   precio: float, imagen: string
+     * }>}|null null si el negocio no existe o está inactivo
+     */
+    public static function paraListaPrecios(int $empresaId): ?array
+    {
+        $empresa = Empresas::buscarID($empresaId);
+        if (!$empresa || (int) $empresa->activa !== 1) {
+            return null;
+        }
+
+        $consulta = self::$db->prepare(
+            "SELECT p.sku, p.nombre, p.categoria, p.unidad, p.precio, p.imagen
+               FROM productos p
+              WHERE p.activo = 1
+                AND (p.empresa_id = ? OR EXISTS (
+                        SELECT 1 FROM producto_empresa pe
+                         WHERE pe.producto_id = p.id AND pe.empresa_id = ?
+                    ))
+              ORDER BY IFNULL(p.categoria, '') ASC, " . self::ordenPorCodigoSimple()
+        );
+        $consulta->bind_param('ii', $empresaId, $empresaId);
+        $consulta->execute();
+        $registros = $consulta->get_result();
+
+        $productos = [];
+        while ($fila = $registros->fetch_assoc()) {
+            $productos[] = [
+                'sku'       => (string) ($fila['sku'] ?? ''),
+                'nombre'    => (string) $fila['nombre'],
+                'categoria' => (string) ($fila['categoria'] ?? ''),
+                'unidad'    => (string) ($fila['unidad'] ?? ''),
+                'precio'    => (float) $fila['precio'],
+                'imagen'    => (string) ($fila['imagen'] ?? ''),
+            ];
+        }
+        $consulta->close();
+
+        return ['empresa' => $empresa, 'productos' => $productos];
     }
 
     /** Convierte un registro asociativo en una instancia de esta clase. */

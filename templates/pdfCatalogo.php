@@ -1,19 +1,15 @@
 <?php
 /**
- * templates/pdfCatalogo.php — Documento HTML que alimenta el PDF de
- * "Exportar catálogo de productos".
+ * templates/pdfCatalogo.php — Catálogo visual para distribuidores.
  *
- * Un solo documento con UNA sección por empresa activa. Cada sección trae:
- *   encabezado  → fecha de exportación, logotipo y nombre de la empresa
- *   tabla       → Imagen · Clave · Nombre · Costo  (columnas en horizontal)
- *   leyenda     → el aviso fiscal de ESA empresa (uno por sección, no uno
- *                 global: cada negocio fija sus propias condiciones de venta,
- *                 así que el lector nunca debe tener que adivinar a qué
- *                 empresa se aplica el pie de la última página)
+ * Una sección por negocio activo, en tabloide vertical (11 × 17 in). El
+ * catálogo es una pieza de exhibición: la foto manda y el producto sólo se
+ * identifica con su código y su nombre. No lleva costo, precio ni IVA.
  *
- * La tabla NO suma los costos: el catálogo es una lista de precios de
- * referencia para consultar en el campo, no un inventario valorizado (una
- * suma de costos invita a confundirla con lo que hay en almacén).
+ * La cuadrícula es de 2 columnas × 3 filas por página (6 productos), con
+ * imágenes a tamaño completo para que se vean nítidas al imprimir. Cada
+ * negocio empieza en una página nueva con su portada; las páginas siguientes
+ * repiten una cabecera compacta. El pie lleva el número de página.
  *
  * dompdf sólo entiende un subconjunto de CSS: por eso se usan tablas para
  * maquetar y las imágenes se insertan en base64 (nunca sale a Internet).
@@ -23,7 +19,7 @@
  *   $fecha     — fecha de exportación en formato legible (dd/mm/aaaa)
  */
 
-/** Ruta absoluta de una imagen de logo/producto, o '' si no existe. */
+/** Ruta absoluta de una imagen, o '' si no existe. */
 $archivoAbsoluto = static function (?string $archivo): string {
     $archivo = trim((string) $archivo);
     if ($archivo === '' || strpos($archivo, '..') !== false) {
@@ -34,7 +30,7 @@ $archivoAbsoluto = static function (?string $archivo): string {
     return is_file($ruta) ? $ruta : '';
 };
 
-/** Imagen en base64 lista para src="", o '' si no hay archivo. */
+/** Imagen completa en base64 (alta resolución para impresión). */
 $imagenBase64 = static function (?string $archivo) use ($archivoAbsoluto): string {
     $ruta = $archivoAbsoluto($archivo);
     if ($ruta === '') {
@@ -54,29 +50,32 @@ $imagenBase64 = static function (?string $archivo) use ($archivoAbsoluto): strin
     return 'data:' . $tipo . ';base64,' . base64_encode($datos);
 };
 
-/**
- * Miniatura del producto (300×300) ya convertida a base64.
- *
- * La tabla muestra la foto en una celda de 30 px: meter la foto completa
- * (1000×1000, ~47 KB) hacía que el HTML del catálogo pesara ~5 veces más y
- * que Dompdf tuviera que decodificar y escalar cada imagen. Con la miniatura
- * (~9 KB) el documento sale igual de nítido y se compone mucho más rápido.
- * Si no hay miniatura se usa la foto completa.
- */
-$miniaturaBase64 = static function (?string $archivo) use ($imagenBase64): string {
-    $archivo = trim((string) $archivo);
-    if ($archivo === '') {
-        return '';
+/** Datos de contacto del negocio en líneas cortas. */
+$contactoNegocio = static function (object $negocio): array {
+    $lineas = [];
+
+    if (trim((string) ($negocio->rfc ?? '')) !== '') {
+        $lineas[] = 'RFC ' . trim((string) $negocio->rfc);
+    }
+    if (trim((string) ($negocio->telefono ?? '')) !== '') {
+        $lineas[] = 'Tel. ' . trim((string) $negocio->telefono);
+    }
+    if (trim((string) ($negocio->email ?? '')) !== '') {
+        $lineas[] = trim((string) $negocio->email);
     }
 
-    $mini = preg_replace('/\.([a-z0-9]+)$/i', '_mini.$1', $archivo);
-    $datos = $mini !== null ? $imagenBase64($mini) : '';
+    $direccion = array_filter([
+        trim((string) ($negocio->direccion ?? '')),
+        trim((string) ($negocio->ciudad ?? '')),
+        trim((string) ($negocio->estado ?? '')),
+        trim((string) ($negocio->cp ?? '')),
+    ]);
+    if ($direccion) {
+        $lineas[] = implode(', ', $direccion);
+    }
 
-    return $datos !== '' ? $datos : $imagenBase64($archivo);
+    return $lineas;
 };
-
-/** Leyenda fiscal que cierra CADA sección (una por empresa). */
-$leyenda = 'Los precios no incluyen iva (16%), las ventas son con pago de contado.';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -88,221 +87,292 @@ $leyenda = 'Los precios no incluyen iva (16%), las ventas son con pago de contad
 
         body {
             margin: 0;
-            padding: 1.5rem;
+            padding: 0;
             font-family: Helvetica, Arial, sans-serif;
             font-size: 11px;
-            line-height: 1.45;
-            color: #4d4c53;
+            line-height: 1.35;
+            color: #3f3f46;
         }
 
-        h1 { margin: 0; font-size: 17px; font-weight: 700; color: #4679a6; }
-        p  { margin: 0; }
+        p { margin: 0; }
 
-        .documento-titulo {
+        /* Portada de cada negocio: una franja azul a todo lo ancho. */
+        table.portada {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 1.1rem;
+            margin-bottom: 0.24in;
+            background-color: #4679a6;
         }
-        .documento-titulo td { vertical-align: bottom; padding: 0; }
-        .documento-titulo .derecha { text-align: right; font-size: 10px; color: #6b6b70; }
-
-        .barrasup {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 0.4rem;
+        table.portada td {
+            vertical-align: middle;
+            padding: 0.3in 0.28in;
         }
-        .barrasup td { vertical-align: top; padding: 0; }
-        .barrasup .derecha { text-align: right; }
-
-        /* Tamaño calculado en PHP (Imagenes::logoPdf). */
-        .logo { display: block; margin-bottom: 0.4rem; }
-        .marca { font-size: 17px; font-weight: 700; color: #4679a6; }
-        .datos { font-size: 10px; color: #6b6b70; line-height: 1.5; }
-
-        .exportacion {
+        .portada__logo { width: 2.55in; }
+        .portada__logo-caja {
             display: inline-block;
-            padding: 0.3rem 0.6rem;
-            background-color: #eaf1f8;
-            border: 1px solid #c7dcef;
-            border-radius: 3px;
-            font-size: 10px;
+            padding: 0.12in 0.16in;
+            background-color: #ffffff;
+            border-radius: 5px;
+        }
+        .portada__logo-caja img { display: block; }
+        .portada__etiqueta {
+            font-size: 9px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #d8e8f5;
+        }
+        .portada__titulo {
+            margin: 0.04in 0 0.08in;
+            font-size: 34px;
+            line-height: 1;
+            font-weight: 700;
+            color: #ffffff;
+        }
+        .portada__negocio {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+        .portada__contacto {
+            margin-top: 0.06in;
+            font-size: 8.5px;
+            line-height: 1.55;
+            color: #e1eef8;
+        }
+        .portada__fecha {
+            text-align: right;
+            font-size: 9px;
+            line-height: 1.6;
+            color: #e1eef8;
+        }
+        .portada__fecha strong { color: #ffffff; }
+
+        /* Cabecera compacta de las páginas interiores. */
+        table.cabecera-mini {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0.2in;
+            border-bottom: 2px solid #c7dcef;
+        }
+        table.cabecera-mini td {
+            padding: 0 0 0.07in;
+            vertical-align: bottom;
+        }
+        .cabecera-mini__marca {
+            font-size: 12px;
             font-weight: 700;
             color: #4679a6;
         }
+        .cabecera-mini__sub {
+            font-size: 8.5px;
+            color: #6b6b70;
+        }
+        .cabecera-mini__derecha {
+            text-align: right;
+            font-size: 8.5px;
+            color: #6b6b70;
+        }
 
-        /* Tabla horizontal: las cuatro columnas van de izquierda a derecha.
-           Renglones compactos a propósito: la celda de la imagen fija la
-           altura de la fila, así que el miniatura va de 40 a 30 px y el
-           relleno vertical de 0.3 a 0.12 rem. El resultado son ~26 px por
-           renglón en vez de ~51, es decir, casi el doble de productos por
-           página sin bajar de un tamaño de lectura cómodo. */
-        table.items { width: 100%; border-collapse: collapse; }
-        table.items th {
-            padding: 0.18rem 0.25rem;
+        /* Cuadrícula: 2 columnas × 3 filas. */
+        table.rejilla {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table.rejilla > tbody > tr > td.celda {
+            width: 50%;
+            padding: 0.1in;
+            vertical-align: top;
+            page-break-inside: avoid;
+        }
+        table.producto {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #fbfcfd;
+            border: 1px solid #dfe7ef;
+            border-radius: 7px;
+        }
+        table.producto td { vertical-align: top; }
+        .producto__foto {
+            padding: 0.11in;
+            background-color: #ffffff;
+            border-bottom: 1px solid #edf1f5;
+            text-align: center;
+        }
+        .producto__foto img {
+            display: block;
+            width: 3.3in;
+            height: 3.3in;
+            margin: 0 auto;
+        }
+        .producto__sin-foto {
+            display: block;
+            width: 3.3in;
+            height: 3.3in;
+            line-height: 3.3in;
+            margin: 0 auto;
+            background-color: #f2f5f8;
+            border: 1px dashed #c7dcef;
+            color: #9aa8b5;
+            font-size: 9px;
+            text-align: center;
+        }
+        .producto__datos {
+            padding: 0.08in 0.13in 0.11in;
+        }
+        .producto__codigo {
+            display: inline-block;
+            padding: 1px 5px;
             background-color: #eaf1f8;
             border: 1px solid #c7dcef;
-            font-size: 8.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #4679a6;
-            text-align: center;
-        }
-        table.items td {
-            padding: 0.12rem 0.25rem;
-            border: 1px solid #e4e6ea;
-            font-size: 9.5px;
-            line-height: 1.2;
-            vertical-align: middle;
-        }
-        table.items .mini {
-            width: 34px;
-            height: 34px;
-            text-align: center;
-            vertical-align: middle;
-        }
-        table.items .mini img {
-            width: 30px;
-            height: 30px;
-            display: inline-block;
-        }
-        table.items .sin-imagen {
-            display: inline-block;
-            width: 30px;
-            height: 30px;
-            line-height: 30px;
-            background-color: #f2f4f7;
-            border: 1px solid #e4e6ea;
             border-radius: 3px;
-            font-size: 13px;
-            color: #b9bcc4;
-        }
-        table.items .clave {
             font-family: Courier, monospace;
             font-size: 9px;
             font-weight: 700;
+            letter-spacing: 0.04em;
             color: #4679a6;
-            text-align: center;
         }
-        table.items .nombre { font-weight: 700; font-size: 10px; }
-        table.items .costo  { text-align: right; font-size: 10.5px; font-weight: 700; }
-
-        .sin-productos {
-            padding: 0.5rem;
-            border: 1px dashed #e4e6ea;
-            font-size: 10px;
-            color: #64646a;
-            text-align: center;
-        }
-
-        .seccion-empresa { margin-bottom: 0.9rem; }
-
-        .leyenda {
-            margin-top: 0.3rem;
-            padding: 0.45rem 0.6rem;
-            background-color: #fff8e6;
-            border: 1px solid #f0dfae;
-            border-radius: 3px;
-            font-size: 10.5px;
+        .producto__nombre {
+            margin-top: 0.055in;
+            font-size: 12.5px;
+            line-height: 1.3;
             font-weight: 700;
-            color: #7a6115;
-            text-align: center;
+            color: #3f3f46;
         }
+
+        /* Cada negocio y cada bloque de 6 productos vive en su propia hoja. */
+        .hoja { page-break-after: always; }
+        .hoja--ultima { page-break-after: auto; }
 
         .pie {
-            margin-top: 1rem;
-            padding-top: 0.35rem;
+            margin-top: 0.12in;
+            padding-top: 0.06in;
             border-top: 1px solid #e4e6ea;
-            font-size: 9px;
-            color: #64646a;
+            font-size: 8px;
+            color: #77777d;
             text-align: center;
         }
     </style>
 </head>
 <body>
 
-<!-- Cabecera del documento -->
-<table class="documento-titulo">
-    <tr>
-        <td>
-            <h1>Catálogo de productos</h1>
-            <p class="datos">Clave, descripción y costo por negocio · Precios en pesos mexicanos (MXN)</p>
-        </td>
-        <td class="derecha">
-            Fecha de exportación<br>
-            <strong><?= escaparValores($fecha) ?></strong>
-        </td>
-    </tr>
-</table>
+<?php
+$pagina = 0;
+$totalSecciones = count($secciones);
+$hayProductos = false;
 
-<?php foreach ($secciones as $indice => $seccion) :
-    $logo      = \App\Imagenes::logoPdfHtml($seccion['logo'], (string) $seccion['nombre'], 0.7);
+foreach ($secciones as $indiceSeccion => $seccion) :
     $productos = $seccion['productos'];
-    ?>
+    if (empty($productos)) {
+        continue;
+    }
 
-    <?php if ($indice > 0 && count($productos) > 8) : ?>
-        <!-- Sólo se salta de página si la tabla siguiente no cabe en lo que resta. -->
-        <div style="page-break-after: always;"></div>
-    <?php endif; ?>
+    $hayProductos = true;
+    $contacto = $contactoNegocio((object) $seccion);
 
-    <div class="seccion-empresa">
-        <!-- Encabezado: logo + nombre de la empresa -->
-        <table class="barrasup">
-            <tr>
-                <td>
-                    <?php if ($logo !== '') : ?>
-                        <?= $logo ?>
-                    <?php endif; ?>
-                    <div class="marca"><?= escaparValores($seccion['nombre']) ?></div>
-                </td>
-                <td class="derecha">
-                    <span class="exportacion">Exportado el <?= escaparValores($fecha) ?></span>
-                </td>
-            </tr>
-        </table>
+    $logo = \App\Imagenes::logoPdfHtml($seccion['logo'], (string) $seccion['nombre'], 0.9);
+    $lotes = array_chunk($productos, 6);
 
-        <?php if (empty($productos)) : ?>
-            <p class="sin-productos">Esta empresa no tiene productos registrados.</p>
-        <?php else : ?>
-            <table class="items">
-                <thead>
+    foreach ($lotes as $numeroLote => $lote) :
+        $pagina++;
+        $primera = $numeroLote === 0;
+        $ultimaHoja = $indiceSeccion === $totalSecciones - 1 && $numeroLote === count($lotes) - 1;
+        ?>
+        <div class="hoja<?= $ultimaHoja ? ' hoja--ultima' : '' ?>">
+            <?php if ($primera) : ?>
+                <table class="portada">
                     <tr>
-                        <th style="width:11%">Imagen</th>
-                        <th style="width:17%">Clave</th>
-                        <th style="width:47%">Nombre</th>
-                        <th style="width:25%">Costo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($productos as $producto) :
-                        $imagen = $miniaturaBase64($producto['imagen'] !== '' ? $producto['imagen'] : null);
-                        ?>
-                        <tr>
-                            <td class="mini">
-                                <?php if ($imagen !== '') : ?>
-                                    <img src="<?= $imagen ?>" alt="">
+                        <td class="portada__logo">
+                            <div class="portada__logo-caja">
+                                <?php if ($logo !== '') : ?>
+                                    <?= $logo ?>
                                 <?php else : ?>
-                                    <span class="sin-imagen">·</span>
+                                    <strong style="font-size:14px;color:#4679a6"><?= escaparValores($seccion['nombre']) ?></strong>
                                 <?php endif; ?>
-                            </td>
-                            <td class="clave"><?= escaparValores($producto['sku'] !== '' ? $producto['sku'] : '—') ?></td>
-                            <td class="nombre"><?= escaparValores($producto['nombre']) ?></td>
-                            <td class="costo"><?= formatoMoneda($producto['precio']) ?></td>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="portada__etiqueta">Catálogo para distribuidores</div>
+                            <h1 class="portada__titulo">Catálogo de productos</h1>
+                            <div class="portada__negocio"><?= escaparValores($seccion['nombre']) ?></div>
+                            <?php if ($contacto) : ?>
+                                <div class="portada__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="portada__fecha">
+                            Exportado el<br>
+                            <strong><?= escaparValores($fecha) ?></strong>
+                        </td>
+                    </tr>
+                </table>
+            <?php else : ?>
+                <table class="cabecera-mini">
+                    <tr>
+                        <td>
+                            <div class="cabecera-mini__marca"><?= escaparValores($seccion['nombre']) ?></div>
+                            <div class="cabecera-mini__sub">Catálogo de productos para distribuidores</div>
+                        </td>
+                        <td class="cabecera-mini__derecha">
+                            <?= escaparValores($fecha) ?>
+                        </td>
+                    </tr>
+                </table>
+            <?php endif; ?>
+
+            <table class="rejilla">
+                <tbody>
+                    <?php foreach (array_chunk($lote, 2) as $fila) : ?>
+                        <tr>
+                            <?php foreach ($fila as $producto) :
+                                $imagen = $imagenBase64($producto['imagen'] !== '' ? $producto['imagen'] : null);
+                                ?>
+                                <td class="celda">
+                                    <table class="producto">
+                                        <tr>
+                                            <td class="producto__foto">
+                                                <?php if ($imagen !== '') : ?>
+                                                    <img src="<?= $imagen ?>" alt="<?= escaparValores($producto['nombre']) ?>">
+                                                <?php else : ?>
+                                                    <span class="producto__sin-foto">Sin imagen</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="producto__datos">
+                                                <span class="producto__codigo"><?= escaparValores($producto['sku'] !== '' ? $producto['sku'] : 'SIN CÓDIGO') ?></span>
+                                                <div class="producto__nombre"><?= escaparValores($producto['nombre']) ?></div>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            <?php endforeach; ?>
+                            <?php if (count($fila) === 1) : ?>
+                                <td class="celda"></td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
-        <?php endif; ?>
 
-        <!-- Leyenda fiscal POR EMPRESA: va pegada a la tabla a la que se
-             refiere, nunca una sola al final del PDF. -->
-        <p class="leyenda"><?= escaparValores($leyenda) ?></p>
-    </div>
+            <div class="pie">
+                <?= escaparValores($seccion['nombre']) ?> · Catálogo de productos para distribuidores · Página <?= $pagina ?>
+            </div>
+        </div>
+        <?php
+    endforeach;
+endforeach;
+?>
 
-<?php endforeach; ?>
-
-<p class="pie">
-    Catálogo generado el <?= escaparValores($fecha) ?> · Acero 360
-</p>
+<?php if (!$hayProductos) : ?>
+    <table class="portada">
+        <tr>
+            <td>
+                <div class="portada__etiqueta">Catálogo para distribuidores</div>
+                <h1 class="portada__titulo">Catálogo de productos</h1>
+                <p class="portada__contacto">Todavía no hay productos activos asignados a los negocios.</p>
+            </td>
+        </tr>
+    </table>
+<?php endif; ?>
 
 </body>
 </html>

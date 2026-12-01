@@ -10,6 +10,16 @@
 
 soloAdmin();
 
+/**
+ * Modo histórico: la vista hermana `historico.php` activa esta bandera y
+ * reutiliza todo el listado sin duplicar consultas. En este modo se ocultan
+ * las pestañas del hub, los chips de entrega y las acciones operativas.
+ */
+$modoHistorico = $modoHistorico ?? false;
+
+/** Ruta del listado: cambia el enlace activo, los formularios y la paginación. */
+$rutaListado = $modoHistorico ? '/admin/ventas/historico' : '/admin/ventas';
+
 /** Filtros que llegan por query string (se conservan en la paginación). */
 $filtros = [
     'q'          => trim((string) ($_GET['q'] ?? '')),
@@ -21,6 +31,14 @@ $filtros = [
     'desde'      => (string) ($_GET['desde'] ?? ''),
     'hasta'      => (string) ($_GET['hasta'] ?? ''),
 ];
+
+// El histórico de consulta sólo usa los filtros del histórico de cotizaciones:
+// búsqueda, negocio, cliente, estado y fechas. Los filtros operativos de la
+// pestaña «Ventas» (origen y entrega) no aplican aquí.
+if ($modoHistorico) {
+    $filtros['origen']  = '';
+    $filtros['entrega'] = '';
+}
 
 if (!in_array($filtros['origen'], ['venta', 'cotizacion'], true)) {
     $filtros['origen'] = '';
@@ -87,33 +105,42 @@ $urlEntrega = static function (string $clave) use ($filtros): string {
 };
 
 template('header', [
-    'titulo'     => 'Ventas',
+    'titulo'     => $modoHistorico ? 'Histórico de ventas' : 'Ventas',
     'subtitulo'  => 'Todo lo vendido',
-    'rutaActiva' => '/admin/ventas',
+    'rutaActiva' => $rutaListado,
     'acciones'   => '<a class="btn btn--primario" href="/admin/ventas/crear">'
         . '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">point_of_sale</span>'
         . '<span>Nueva venta</span></a>',
 ]);
-template('tabsEntregas', ['tab' => 'ventas']);
+if (!$modoHistorico) {
+    template('tabsEntregas', ['tab' => 'ventas']);
+}
 ?>
 
 <section class="encabezado-pagina">
     <div>
         <p class="texto-secundario">
-            Ventas directas y cotizaciones marcadas como vendidas, de todos los negocios.
-            Desde cada fila puedes entregar, descargar el acta o facturar sin entrar primero a la venta.
+            <?php if ($modoHistorico) : ?>
+                Ventas directas y cotizaciones marcadas como vendidas, de todos los negocios.
+                Consulta el documento y abre su expediente; las acciones de entrega y facturación viven en «Operación Comercial».
+            <?php else : ?>
+                Ventas directas y cotizaciones marcadas como vendidas, de todos los negocios.
+                Desde cada fila puedes entregar, descargar el acta o facturar sin entrar primero a la venta.
+            <?php endif; ?>
         </p>
     </div>
 </section>
 
-<!-- Filtros de entrega: el seguimiento vive aquí, no en otra pantalla -->
-<nav class="chip-grupo mb-lg" aria-label="Filtrar por estado de entrega">
-    <a class="chip<?= $filtros['entrega'] === '' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('') ?>">Todas</a>
-    <a class="chip<?= $filtros['entrega'] === 'pendiente' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('pendiente') ?>">Por entregar</a>
-    <a class="chip<?= $filtros['entrega'] === 'entregado' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('entregado') ?>">Entregadas</a>
-    <a class="chip<?= $filtros['entrega'] === 'entregado_con_incidencias' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('entregado_con_incidencias') ?>">Con incidencias</a>
-    <a class="chip<?= $filtros['entrega'] === 'incidencias' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('incidencias') ?>">Incidencias abiertas</a>
-</nav>
+<?php if (!$modoHistorico) : ?>
+    <!-- Filtros de entrega: el seguimiento vive aquí, no en otra pantalla -->
+    <nav class="chip-grupo mb-lg" aria-label="Filtrar por estado de entrega">
+        <a class="chip<?= $filtros['entrega'] === '' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('') ?>">Todas</a>
+        <a class="chip<?= $filtros['entrega'] === 'pendiente' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('pendiente') ?>">Por entregar</a>
+        <a class="chip<?= $filtros['entrega'] === 'entregado' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('entregado') ?>">Entregadas</a>
+        <a class="chip<?= $filtros['entrega'] === 'entregado_con_incidencias' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('entregado_con_incidencias') ?>">Con incidencias</a>
+        <a class="chip<?= $filtros['entrega'] === 'incidencias' ? ' chip--activo' : '' ?>" href="<?= $urlEntrega('incidencias') ?>">Incidencias abiertas</a>
+    </nav>
+<?php endif; ?>
 
 <!-- Resumen (respeta los filtros activos) -->
 <section class="rejilla-stats mb-lg" aria-label="Resumen de ventas">
@@ -141,8 +168,10 @@ template('tabsEntregas', ['tab' => 'ventas']);
 
 <section class="tarjeta tarjeta--sin-relleno">
     <div class="tabla-toolbar">
-        <form class="buscador buscador--filtros" action="/admin/ventas" method="get" role="search" data-validar>
-            <input type="hidden" name="entrega" value="<?= escaparValores($filtros['entrega']) ?>">
+        <form class="buscador buscador--filtros" action="<?= $rutaListado ?>" method="get" role="search" data-validar>
+            <?php if (!$modoHistorico) : ?>
+                <input type="hidden" name="entrega" value="<?= escaparValores($filtros['entrega']) ?>">
+            <?php endif; ?>
             <div class="buscador__campo">
                 <span class="material-symbols-outlined buscador__icono" aria-hidden="true">search</span>
                 <label class="solo-lectores" for="q">Buscar venta</label>
@@ -173,12 +202,14 @@ template('tabsEntregas', ['tab' => 'ventas']);
                 <?php endforeach; ?>
             </select>
 
-            <label class="solo-lectores" for="origen">Origen</label>
-            <select class="control control--compacto" id="origen" name="origen">
-                <option value="">Todos los orígenes</option>
-                <option value="venta" <?= $filtros['origen'] === 'venta' ? 'selected' : '' ?>>Venta directa</option>
-                <option value="cotizacion" <?= $filtros['origen'] === 'cotizacion' ? 'selected' : '' ?>>Desde cotización</option>
-            </select>
+            <?php if (!$modoHistorico) : ?>
+                <label class="solo-lectores" for="origen">Origen</label>
+                <select class="control control--compacto" id="origen" name="origen">
+                    <option value="">Todos los orígenes</option>
+                    <option value="venta" <?= $filtros['origen'] === 'venta' ? 'selected' : '' ?>>Venta directa</option>
+                    <option value="cotizacion" <?= $filtros['origen'] === 'cotizacion' ? 'selected' : '' ?>>Desde cotización</option>
+                </select>
+            <?php endif; ?>
 
             <label class="solo-lectores" for="estado">Estado</label>
             <select class="control control--compacto" id="estado" name="estado">
@@ -200,7 +231,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
             </button>
 
             <?php if ($hayFiltros) : ?>
-                <a class="btn btn--texto btn--sm" href="/admin/ventas" aria-label="Restablecer los filtros">
+                <a class="btn btn--texto btn--sm" href="<?= $rutaListado ?>" aria-label="Restablecer los filtros">
                     <span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">close</span>
                     <span>Limpiar</span>
                 </a>
@@ -220,7 +251,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
                     ? 'Ninguna venta coincide con los filtros.'
                     : 'Registra una venta directa o marca una cotización como vendida.' ?></p>
             <?php if ($hayFiltros) : ?>
-                <a class="btn btn--secundario" href="/admin/ventas">Restablecer filtros</a>
+                <a class="btn btn--secundario" href="<?= $rutaListado ?>">Restablecer filtros</a>
             <?php else : ?>
                 <a class="btn btn--primario" href="/admin/ventas/crear">Nueva venta</a>
             <?php endif; ?>
@@ -232,10 +263,15 @@ template('tabsEntregas', ['tab' => 'ventas']);
                 <thead>
                     <tr>
                         <th scope="col">Folio</th>
-                        <th scope="col">Entrega</th>
+                        <?php if (!$modoHistorico) : ?>
+                            <th scope="col">Entrega</th>
+                        <?php endif; ?>
                         <th scope="col">Fecha</th>
                         <th scope="col">Cliente</th>
                         <th scope="col">Negocio</th>
+                        <?php if ($modoHistorico) : ?>
+                            <th scope="col">Estado</th>
+                        <?php endif; ?>
                         <th scope="col" class="tabla--numerica">Total</th>
                         <th scope="col" class="tabla--numerica">Acciones</th>
                     </tr>
@@ -267,12 +303,14 @@ template('tabsEntregas', ['tab' => 'ventas']);
                         <tr>
                             <td class="doc-folio" style="white-space:nowrap">
                                 <a href="<?= $rutaBase ?>/detalle?id=<?= (int) $registro->id ?>"><strong><?= escaparValores($registro->folio) ?></strong></a><br>
-                                <?php if ($esDirecta && $registro->estado === 'cancelada') : ?>
-                                    <span class="badge badge--error">Cancelada</span>
-                                <?php elseif ($esDirecta) : ?>
-                                    <span class="badge badge--info">Venta directa</span>
-                                <?php else : ?>
-                                    <span class="badge badge--neutro">Cotización</span>
+                                <?php if (!$modoHistorico) : ?>
+                                    <?php if ($esDirecta && $registro->estado === 'cancelada') : ?>
+                                        <span class="badge badge--error">Cancelada</span>
+                                    <?php elseif ($esDirecta) : ?>
+                                        <span class="badge badge--info">Venta directa</span>
+                                    <?php else : ?>
+                                        <span class="badge badge--neutro">Cotización</span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                                 <?php if (!empty($registro->proyecto_folio)) : ?>
                                     <span class="badge badge--aprobado" title="<?= escaparValores((string) ($registro->proyecto_nombre ?? '')) ?>">
@@ -280,15 +318,26 @@ template('tabsEntregas', ['tab' => 'ventas']);
                                     </span>
                                 <?php endif; ?>
                             </td>
-                            <td class="doc-estado">
-                                <?php if ($defEntrega) : ?>
-                                    <span class="badge <?= $defEntrega['clase'] ?>"><?= escaparValores($etiquetaEntrega) ?></span>
-                                <?php endif; ?>
-                                <?php if ($incidenciasAbiertas > 0) : ?>
-                                    <span class="badge badge--error"><?= $incidenciasAbiertas ?> incidencia<?= $incidenciasAbiertas === 1 ? '' : 's' ?></span>
-                                <?php endif; ?>
-                                <span class="texto-xs texto-secundario" style="display:block"><?= $piezasEntregadas ?> de <?= $piezasVendidas ?> pza<?= $piezasVendidas === 1 ? '' : 's' ?></span>
-                            </td>
+                            <?php if ($modoHistorico) : ?>
+                                <td class="doc-estado">
+                                    <span class="badge <?= $registro->estado === 'cancelada' ? 'badge--error' : 'badge--aprobado' ?>">
+                                        <?= $registro->estado === 'cancelada' ? 'Cancelada' : 'Vendida' ?>
+                                    </span>
+                                    <span class="badge <?= $esDirecta ? 'badge--info' : 'badge--neutro' ?>">
+                                        <?= $esDirecta ? 'Venta directa' : 'Cotización' ?>
+                                    </span>
+                                </td>
+                            <?php else : ?>
+                                <td class="doc-estado">
+                                    <?php if ($defEntrega) : ?>
+                                        <span class="badge <?= $defEntrega['clase'] ?>"><?= escaparValores($etiquetaEntrega) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($incidenciasAbiertas > 0) : ?>
+                                        <span class="badge badge--error"><?= $incidenciasAbiertas ?> incidencia<?= $incidenciasAbiertas === 1 ? '' : 's' ?></span>
+                                    <?php endif; ?>
+                                    <span class="texto-xs texto-secundario" style="display:block"><?= $piezasEntregadas ?> de <?= $piezasVendidas ?> pza<?= $piezasVendidas === 1 ? '' : 's' ?></span>
+                                </td>
+                            <?php endif; ?>
                             <td class="doc-fecha"><?= date('d/m/Y', strtotime($registro->fecha)) ?></td>
                             <td class="doc-cliente">
                                 <div class="tabla__producto-textos">
@@ -299,7 +348,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
                             <td class="doc-negocio"><?= escaparValores((string) $registro->empresa_nombre) ?></td>
                             <td class="tabla--numerica cifra doc-total"><strong><?= formatoMoneda($registro->total) ?></strong></td>
                             <td class="tabla__acciones doc-acciones" style="max-width:16rem">
-                                <?php if ($esRegistrada && $pendienteEntrega > 0) : ?>
+                                <?php if (!$modoHistorico && $esRegistrada && $pendienteEntrega > 0) : ?>
                                     <a class="btn btn--primario btn--sm" href="<?= escaparValores($rutaExpediente) ?>&accion=entrega">
                                         <span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">local_shipping</span>
                                         <span>Entregar</span>
@@ -311,7 +360,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
                                     <span>Expediente</span>
                                 </a>
 
-                                <?php if ($piezasEntregadas > 0) : ?>
+                                <?php if (!$modoHistorico && $piezasEntregadas > 0) : ?>
                                     <a class="btn btn--texto btn--sm" href="/admin/entregas-seguimiento/acta?id=<?= $ventaId ?>"
                                        title="Acta de entrega (PDF)">
                                         <span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">picture_as_pdf</span>
@@ -319,7 +368,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
                                     </a>
                                 <?php endif; ?>
 
-                                <?php if ($esRegistrada) : ?>
+                                <?php if (!$modoHistorico && $esRegistrada) : ?>
                                     <a class="btn btn--texto btn--sm" href="<?= escaparValores($rutaExpediente) ?>#facturacion"
                                        title="Facturación y cobro">
                                         <span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">receipt_long</span>
@@ -365,7 +414,7 @@ template('tabsEntregas', ['tab' => 'ventas']);
         <?php
         template('paginacion', [
             'pagina'   => $pagina,
-            'rutaBase' => '/admin/ventas' . $baseFiltros(),
+            'rutaBase' => $rutaListado . $baseFiltros(),
             'total'    => $total,
         ]);
         ?>

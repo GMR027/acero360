@@ -1,7 +1,8 @@
 /**
  * probar_ronda2.mjs — Verificación de la ronda de correcciones:
- *   1. Catálogo: sin suma de costos, leyenda IVA por CADA empresa y tabla
- *      más compacta en vertical (se mide la separación real entre renglones).
+ *   1. Catálogo visual para distribuidores: tabloide vertical, sin costos,
+ *      sin precios y sin leyenda de IVA; lista de precios por negocio e
+ *      histórico de ventas.
  *   2. Logo: tope adaptativo con medidas automáticas (detalle + PDF). El valor
  *      del tope lo fija el usuario: aquí se lee del .scss y de la plantilla
  *      del PDF, se comprueba que lo compilado le siga la pista y que AMBOS
@@ -196,43 +197,22 @@ async function descargarPdf(page, ruta) {
   let texto = '';
   let paginas = 0;
   let imagenes = '';
+  let ancho = 0;
+  let alto = 0;
   try {
     texto = execFileSync('pdftotext', ['-layout', temporal, '-'], { encoding: 'utf8' });
-    paginas = Number(
-      execFileSync('pdfinfo', [temporal], { encoding: 'utf8' }).match(/^Pages:\s+(\d+)/m)?.[1] || 0
-    );
+    const info = execFileSync('pdfinfo', [temporal], { encoding: 'utf8' });
+    paginas = Number(info.match(/^Pages:\s+(\d+)/m)?.[1] || 0);
+    const tamano = info.match(/^Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/m);
+    ancho = tamano ? Number(tamano[1]) : 0;
+    alto = tamano ? Number(tamano[2]) : 0;
     imagenes = execFileSync('pdfimages', ['-list', temporal], { encoding: 'utf8' });
   } catch (error) {
     texto = '';
   } finally {
     if (existsSync(temporal)) unlinkSync(temporal);
   }
-  return { ok: true, texto, paginas, imagenes };
-}
-
-/**
- * Separación vertical media (en puntos) entre los renglones de la tabla del
- * catálogo: se localiza cada clave de producto por su texto exacto y se
- * promedian las distancias entre claves consecutivas de la misma página.
- */
-function separacionRenglones(xml, skus) {
-  const palabras = [];
-  const expresion = /<word[^>]*yMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g;
-  let coincidencia;
-  while ((coincidencia = expresion.exec(xml)) !== null) {
-    const texto = coincidencia[2].trim();
-    if (skus.includes(texto)) palabras.push({ y: Number(coincidencia[1]), t: texto });
-  }
-  if (palabras.length < 3) return { media: NaN, n: palabras.length };
-
-  const ordenadas = [...palabras].sort((a, b) => a.y - b.y).map((p) => p.y);
-  const saltos = [];
-  for (let i = 1; i < ordenadas.length; i++) {
-    const delta = ordenadas[i] - ordenadas[i - 1];
-    if (delta > 2) saltos.push(delta); // claves repetidas en distintas páginas
-  }
-  const media = saltos.reduce((a, b) => a + b, 0) / (saltos.length || 1);
-  return { media, n: palabras.length };
+  return { ok: true, texto, paginas, imagenes, ancho, alto };
 }
 
 const navegador = await chromium.launch();
@@ -246,10 +226,12 @@ try {
   await entrar(page);
 
   /* ------------------------------------------------------------ 1. Catálogo */
-  console.log('\n1. Catálogo: sin suma, leyenda por empresa y tabla compacta');
-  const empresasActivas = Number(sql('SELECT COUNT(*) FROM empresas WHERE activa = 1'));
+  console.log('\n1. Catálogo visual para distribuidores: tabloide, sin precios');
+  const empresasActivas = sql(
+    'SELECT nombre FROM empresas WHERE activa = 1 ORDER BY nombre'
+  ).split('\n').filter(Boolean);
   const skus = sql(
-    "SELECT IFNULL(NULLIF(sku, ''), '§') FROM productos ORDER BY id"
+    "SELECT IFNULL(NULLIF(sku, ''), '§') FROM productos WHERE activo = 1 ORDER BY id"
   ).split('\n').filter((s) => s && s !== '§');
 
   const catalogo = await descargarPdf(page, '/admin/productos/pdf');
@@ -259,51 +241,100 @@ try {
     const plano = catalogo.texto.replace(/\s+/g, ' ');
     const planoMinus = plano.toLowerCase();
 
-    comprobar('NO suma los costos', !planoMinus.includes('suma de costos'), 'aparece la suma');
     comprobar(
-      'NO muestra el pie de totales',
-      !/\d+\s+productos\s+\$/.test(plano),
-      plano.match(/\d+\s+productos\s+[\$0-9,.]+/)?.[0] || ''
+      'página tabloide vertical (792 × 1224 pt)',
+      Math.round(catalogo.ancho) === 792 && Math.round(catalogo.alto) === 1224,
+      `${catalogo.ancho} × ${catalogo.alto} pt`
     );
-    comprobar('conserva las 4 columnas', ['imagen', 'clave', 'nombre', 'costo']
-      .every((c) => planoMinus.includes(c)));
-
-    const leyes = (planoMinus.match(/los precios no incluyen iva/g) || []).length;
+    comprobar('incluye el título del catálogo', planoMinus.includes('catálogo de productos'));
+    comprobar('se identifica para distribuidores', planoMinus.includes('catálogo para distribuidores'));
     comprobar(
-      `una leyenda por empresa (${empresasActivas} activas)`,
-      leyes === empresasActivas,
-      `${leyes} leyendas`
+      'incluye todos los negocios activos',
+      empresasActivas.every((nombre) => plano.includes(nombre)),
+      empresasActivas.filter((nombre) => !plano.includes(nombre)).join(', ')
     );
 
-    // Segunda bajada: hace falta el XML con coordenadas para medir el salto
-    // vertical entre renglones (la primera descarga ya se borró).
-    const respuesta = await page.request.get(`${BASE}/admin/productos/pdf`);
-    const temporal = `${tmpdir()}/catalogo-bbox.pdf`;
-    writeFileSync(temporal, Buffer.from(await respuesta.body()));
-    let bbox = '';
-    try {
-      bbox = execFileSync('pdftotext', ['-bbox', temporal, '-'], {
-        encoding: 'utf8',
-        maxBuffer: 1 << 28,
-      });
-    } catch (error) {
-      bbox = '';
-    } finally {
-      if (existsSync(temporal)) unlinkSync(temporal);
-    }
+    const skusEnPdf = skus.filter((sku) => plano.includes(sku)).length;
+    comprobar('incluye códigos de producto', skusEnPdf >= 3, `${skusEnPdf} de ${skus.length}`);
 
-    const { media, n } = separacionRenglones(bbox, skus);
-    console.log(`    · separación media entre renglones: ${
-      Number.isFinite(media) ? media.toFixed(1) : 'n/a'
-    } pt (${n} claves ubicadas, ${catalogo.paginas} páginas)`);
-    comprobar('se localizaron claves en el PDF', n >= 3, `${n} claves`);
-    // Antes de compactar la fila medía ~38 pt (40 px de miniatura + 0.3 rem);
-    // ahora la miniatura baja a 30 px y el relleno a 0.12 rem (~21 pt).
-    comprobar('renglones compactos (< 30 pt)', Number.isFinite(media) && media < 30,
-      Number.isFinite(media) ? `media=${media.toFixed(1)}pt` : 'sin medición');
-    comprobar('sigue cabiendo en el PDF', catalogo.paginas >= 1 && catalogo.paginas <= 3,
-      `${catalogo.paginas} páginas`);
+    comprobar('NO incluye costo', !planoMinus.includes('costo'));
+    comprobar('NO incluye la leyenda de IVA', !/\biva\b/i.test(plano));
+    comprobar('NO incluye precios', !plano.includes('$'));
+    comprobar('NO incluye la palabra precio', !planoMinus.includes('precio'));
+
+    const lineasImagenes = catalogo.imagenes
+      .split('\n')
+      .filter((linea) => /^\s*\d+\s+\d+\s+image\s+/.test(linea));
+    const anchos = lineasImagenes
+      .map((linea) => Number(linea.trim().split(/\s+/)[3]))
+      .filter((ancho) => Number.isFinite(ancho) && ancho > 0);
+    comprobar('incluye imágenes de producto', lineasImagenes.length >= 3, `${lineasImagenes.length} imágenes`);
+    comprobar(
+      'las fotos se incrustan en alta resolución',
+      anchos.length > 0 && Math.max(...anchos) >= 900,
+      `máx. ${anchos.length ? Math.max(...anchos) : 0} px`
+    );
+
+    comprobar(
+      'el catálogo ocupa varias páginas tabloide',
+      catalogo.paginas >= 2 && catalogo.paginas <= 6,
+      `${catalogo.paginas} páginas`
+    );
   }
+
+  /* ------------------------------------------------ 1b. Lista de precios */
+  console.log('\n1b. Lista de precios por negocio');
+  const empresaLista = sql(
+    "SELECT CONCAT(id, '|', nombre) FROM empresas WHERE activa = 1 ORDER BY id LIMIT 1"
+  );
+  const [idEmpresaLista, nombreEmpresaLista] = empresaLista.split('|');
+  const lista = await descargarPdf(
+    page,
+    `/admin/productos/lista-precios?empresa=${idEmpresaLista}`
+  );
+  comprobar('responde como PDF', lista.ok, `status=${lista.status} tipo=${lista.tipo}`);
+
+  if (lista.ok) {
+    const planoLista = lista.texto.replace(/\s+/g, ' ');
+    comprobar('página carta vertical (612 × 792 pt)',
+      Math.round(lista.ancho) === 612 && Math.round(lista.alto) === 792,
+      `${lista.ancho} × ${lista.alto} pt`);
+    comprobar('incluye el negocio elegido', planoLista.includes(nombreEmpresaLista));
+    comprobar('incluye la leyenda de IVA', /\bIVA\b/.test(planoLista));
+    comprobar('incluye precios', /\$\d/.test(planoLista));
+    comprobar('incluye código y nombre de productos', skus.some((sku) => planoLista.includes(sku)));
+    comprobar('cabe en una o varias páginas', lista.paginas >= 1, `${lista.paginas} páginas`);
+  }
+
+  const respaldoLista = await page.request.get(`${BASE}/admin/productos/lista-precios`);
+  const cuerpoRespaldo = await respaldoLista.text();
+  comprobar('la página de respaldo permite elegir negocio',
+    respaldoLista.ok() && cuerpoRespaldo.includes('Generar PDF'));
+
+  /* ------------------------------------------------ 1c. Histórico de ventas */
+  console.log('\n1c. Histórico de ventas');
+  await page.goto(`${BASE}/admin/ventas/historico`, { waitUntil: 'domcontentloaded' });
+  comprobar('la página carga', (await page.locator('h1').first().innerText()).trim() === 'Histórico de ventas');
+  comprobar('no imprime las pestañas del hub', await page.locator('.entregas-tabs').count() === 0);
+  comprobar(
+    'no imprime los chips de entrega',
+    await page.locator('nav[aria-label="Filtrar por estado de entrega"]').count() === 0
+  );
+  comprobar(
+    'usa los filtros del histórico de cotizaciones',
+    await page.locator('select[name="empresa"]').count() === 1
+      && await page.locator('select[name="cliente"]').count() === 1
+      && await page.locator('select[name="estado"]').count() === 1
+      && await page.locator('input[name="desde"]').count() === 1
+      && await page.locator('input[name="hasta"]').count() === 1
+  );
+  comprobar(
+    'el formulario apunta a la ruta histórica',
+    (await page.locator('form[role="search"]').getAttribute('action')) === '/admin/ventas/historico'
+  );
+  const activoHistorico = (await page.locator('.sidebar__enlace--activo').allTextContents())
+    .map((texto) => texto.trim());
+  comprobar('el menú marca «Histórico de ventas»', activoHistorico.some((t) => t.includes('Histórico de ventas')));
 
   /* ---------------------------------------------------- 2. Logo adaptativo */
   const tope = topeDeLogo();

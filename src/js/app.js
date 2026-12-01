@@ -332,6 +332,9 @@ function inicializarAplicacion() {
   // 20. Pestañas del expediente de una venta (resumen, entrega, facturación…).
   prepararPestanasExpedienteVenta();
 
+  // 21. Exportación de la lista de precios por negocio (modal + PdfUI).
+  prepararListaPrecios();
+
   // 7. Botones de borrado que usan confirmación sin <form> (delegación).
   document.addEventListener('click', function (evento) {
     const boton = evento.target instanceof Element

@@ -401,7 +401,7 @@ try {
   /* ------------------------------------------------ 7. PDF de los dos reportes */
   console.log('\n7. PDF de catálogo y de proveedores');
   for (const [ruta, titulo, busqueda] of [
-    ['/admin/productos/pdf', 'Catálogo de productos', 'Los precios no incluyen iva (16%), las ventas son con pago de contado.'],
+    ['/admin/productos/pdf', 'Catálogo de productos', 'Catálogo para distribuidores'],
     ['/admin/proveedores/pdf', 'Entradas de proveedores', 'Pendiente por pagar'],
   ]) {
     const respuesta = await page.request.get(`${BASE}${ruta}`);
@@ -426,7 +426,12 @@ try {
       const planoNormal = plano.toLowerCase();
       const buscarNormal = busqueda.replace(/\s+/g, ' ').toLowerCase();
       // Sin entradas en el año, el PDF muestra el aviso vacío en lugar del resumen.
-      comprobar('trae la leyenda / columna pedida', planoNormal.includes(buscarNormal) || (ruta === '/admin/proveedores/pdf' && planoNormal.includes('no hay entradas registradas')), buscarNormal);
+      comprobar('trae el contenido pedido', planoNormal.includes(buscarNormal) || (ruta === '/admin/proveedores/pdf' && planoNormal.includes('no hay entradas registradas')), buscarNormal);
+
+      if (ruta === '/admin/productos/pdf') {
+        comprobar('el catálogo no lleva costo, precios ni IVA',
+          !/costo/i.test(plano) && !/\biva\b/i.test(plano) && !plano.includes('$'));
+      }
     }
   }
 
@@ -516,9 +521,9 @@ try {
   const seccionTop = page.locator('section[aria-labelledby="titulo-mas-vendidos"]');
   comprobar(
     'el panel anuncia los productos más vendidos del mes',
-    /Productos más vendidos/.test(await seccionTop.locator('h2').innerText())
+    /Productos más vendidos/.test(await page.locator('#titulo-mas-vendidos').innerText())
   );
-  const tarjetasTop = seccionTop.locator('.stat--producto');
+  const tarjetasTop = seccionTop.locator('.panel-columna').first().locator('.stat--producto');
   const nTop = await tarjetasTop.count();
   if (nTop > 0) {
     const textoTop = (await tarjetasTop.first().innerText()).replace(/\s+/g, ' ');
@@ -529,7 +534,7 @@ try {
     comprobar('sin ventas del mes se muestra el estado vacío', (await seccionTop.innerText()).includes('No hay ventas de productos'));
   }
 
-  const seccionStock = page.locator('section[aria-labelledby="titulo-stock-bajo"]');
+  const seccionStock = page.locator('aside[aria-labelledby="titulo-stock-bajo"]');
   const tarjetasStock = seccionStock.locator('.stat--producto');
   const nStock = await tarjetasStock.count();
   const cifrasEnlace = (await seccionStock.locator('a.btn--texto').innerText()).replace(/\D+/g, '');

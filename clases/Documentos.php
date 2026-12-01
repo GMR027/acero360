@@ -19,6 +19,8 @@ class Documentos
     /** Tamaño de la imagen incrustada si el logo no existe. */
     private const ANCHO_PAGINA  = 'letter';
     private const ORIENTACION  = 'portrait';
+    /** El catálogo para distribuidores se imprime en tabloide vertical (11 × 17 in). */
+    private const PAPEL_CATALOGO = 'tabloid';
 
     /** @var string[] Mensajes de la última operación. */
     protected static $errores = [];
@@ -117,8 +119,8 @@ class Documentos
      * ------------------------------------------------------------------ */
 
     /**
-     * HTML completo del catálogo: una tabla por empresa con imagen, clave,
-     * nombre y costo de cada producto.
+     * HTML completo del catálogo visual: una sección por negocio con la foto,
+     * el código y el nombre de cada producto activo. Sin precios ni IVA.
      */
     public static function htmlCatalogo(): string
     {
@@ -144,7 +146,7 @@ class Documentos
             return null;
         }
 
-        return self::componer($html, 'el catálogo de productos');
+        return self::componer($html, 'el catálogo de productos', self::ORIENTACION, self::PAPEL_CATALOGO);
     }
 
     /**
@@ -160,6 +162,71 @@ class Documentos
         }
 
         self::enviar($bytes, 'catalogo-productos-' . date('Y-m-d'));
+    }
+
+    /* --------------------------------------------------------------------
+     * LISTA DE PRECIOS POR NEGOCIO
+     * ------------------------------------------------------------------ */
+
+    /** HTML de la lista de precios de un negocio (datos ya consultados). */
+    private static function htmlListaPrecios(array $datos): string
+    {
+        ob_start();
+
+        \template('pdfListaPrecios', [
+            'negocio'   => $datos['empresa'],
+            'productos' => $datos['productos'],
+            'fecha'     => date('d/m/Y'),
+        ]);
+
+        $html = ob_get_clean();
+
+        return is_string($html) ? $html : '';
+    }
+
+    /** Compone el PDF de la lista de precios a partir de los datos del negocio. */
+    private static function componerListaPrecios(array $datos): ?string
+    {
+        $html = self::htmlListaPrecios($datos);
+
+        if ($html === '') {
+            self::$errores[] = 'No se pudo componer la lista de precios.';
+            return null;
+        }
+
+        return self::componer($html, 'la lista de precios');
+    }
+
+    /** PDF de la lista de precios como cadena de bytes. */
+    public static function pdfListaPrecios(int $empresaId): ?string
+    {
+        $datos = Productos::paraListaPrecios($empresaId);
+
+        if ($datos === null) {
+            self::$errores[] = 'El negocio seleccionado no existe o está inactivo.';
+            return null;
+        }
+
+        return self::componerListaPrecios($datos);
+    }
+
+    /** Envía la lista de precios al navegador (pestaña nueva). Fin de la petición. */
+    public static function descargarListaPrecios(int $empresaId): void
+    {
+        $datos = Productos::paraListaPrecios($empresaId);
+
+        if ($datos === null) {
+            \redirigir('/admin/productos/lista-precios', 'error', 'Elige un negocio activo para exportar la lista.');
+        }
+
+        $bytes = self::componerListaPrecios($datos);
+
+        if ($bytes === null) {
+            \redirigir('/admin/productos', 'error', self::$errores[0] ?? 'No fue posible generar el PDF.');
+        }
+
+        $nombre = 'lista-precios-' . slug_archivo((string) $datos['empresa']->nombre) . '-' . date('Y-m-d');
+        self::enviar($bytes, $nombre);
     }
 
     /* --------------------------------------------------------------------
@@ -218,13 +285,19 @@ class Documentos
     /**
      * Renderiza un HTML con dompdf.
      *
-     * @param string $html    Documento compuesto por la plantilla.
-     * @param string $origen  Texto para los mensajes de error ("la cotización").
+     * @param string       $html        Documento compuesto por la plantilla.
+     * @param string       $origen      Texto para los mensajes de error ("la cotización").
+     * @param string       $orientacion portrait | landscape.
+     * @param string|array $papel       Tamaño de papel de dompdf (letter, tabloid, A4…).
      *
      * @return string|null null si dompdf no pudo generarlo.
      */
-    private static function componer(string $html, string $origen, string $orientacion = self::ORIENTACION): ?string
-    {
+    private static function componer(
+        string $html,
+        string $origen,
+        string $orientacion = self::ORIENTACION,
+        string|array $papel = self::ANCHO_PAGINA
+    ): ?string {
         // Mientras dompdf maqueta (un documento grande tarda bastante), la
         // sesión queda libre para que las demás pestañas del usuario no se
         // queden esperando.
@@ -232,7 +305,7 @@ class Documentos
 
         // Si el mismo documento ya se compuso, se sirve tal cual: el HTML es
         // el mismo, así que el PDF sale idéntico.
-        $clave = \Classes\CachePdf::clave($html, self::ANCHO_PAGINA, $orientacion);
+        $clave = \Classes\CachePdf::clave($html, $papel, $orientacion);
         $guardado = \Classes\CachePdf::obtener($clave);
         if ($guardado !== null) {
             return $guardado;
@@ -247,7 +320,7 @@ class Documentos
 
             $dompdf = new \Dompdf\Dompdf($opciones);
             $dompdf->loadHtml($html, 'UTF-8');
-            $dompdf->setPaper(self::ANCHO_PAGINA, $orientacion);
+            $dompdf->setPaper($papel, $orientacion);
             $dompdf->render();
 
             $bytes = $dompdf->output();

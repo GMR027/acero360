@@ -2226,3 +2226,35 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
   6,244,479 bytes, SHA-256 `e53e30f9…`); `/app/android/version.json` ya la
   entrega. Se conservan el alineado a 16 KB y SDK 36 de la 1.0.7; en este
   teléfono la causa real era WorkManager/R8, no el alineado.
+
+## Ronda — Histórico de ventas, lista de precios y catálogo para distribuidores (2026-11-30)
+
+### Histórico de ventas
+
+- **Nuevo menú:** «Histórico de ventas» aparece en el grupo **Operación comercial**, inmediatamente debajo de «Histórico de cotizaciones».
+- **Ruta nueva:** `GET /admin/ventas/historico` (`views/admin/ventas/historico.php`). La vista activa `$modoHistorico = true` y reutiliza `views/admin/ventas/index.php`, `Ventas::historial()`, `Ventas::contarHistorial()` y `Ventas::resumenHistorial()`; no se duplicó SQL.
+- **Modo consulta:** sin pestañas del hub ni chips de entrega. Filtros equivalentes al histórico de cotizaciones (búsqueda por folio/cliente/alias/RFC, negocio, cliente, estado y fechas), resumen de 4 tarjetas y tabla con Folio · Fecha · Cliente · Negocio · Estado · Total · Acciones. Las acciones operativas (entregar, acta, facturar) siguen en `/admin/ventas`; el histórico conserva «Expediente», edición/eliminación y el enlace a la cotización de origen.
+- **Menú activo:** `templates/sidebar.php` excluye `/admin/ventas/historico` de «Operación Comercial» para que no queden dos entradas marcadas.
+
+### Lista de precios por negocio
+
+- **Botón nuevo en `/admin/productos`:** «Exportar lista de precios», junto a «Exportar catálogo de productos».
+- **Modal compartido:** `templates/modalListaPrecios.php` deja elegir el negocio activo. `src/js/modulos/listaPrecios.js` lee la selección y lanza la exportación con `window.PdfUI`; sin JavaScript el enlace lleva a la página de respaldo.
+- **Ruta:** `GET /admin/productos/lista-precios`. Con `?empresa=N` responde el PDF; sin empresa muestra la página para elegir negocio (`views/admin/productos/listaPrecios.php`).
+- **Datos:** `Productos::paraListaPrecios()` incluye solo productos activos asignados al negocio (`producto_empresa` o negocio principal), con imagen, código, nombre, categoría, unidad y precio de lista. Un producto compartido aparece en la lista de cada negocio.
+- **PDF:** `templates/pdfListaPrecios.php` en carta vertical, con tarjetas por categoría, imagen, código, nombre, unidad, precio de lista y distintivo «+ IVA». La leyenda «no incluyen IVA (16%)» va arriba y al pie. Nombre de archivo: `lista-precios-<negocio>-<fecha>.pdf`.
+- **Composición:** `Documentos::pdfListaPrecios()` / `descargarListaPrecios()` reutilizan `componer()` y la caché de PDFs.
+
+### Catálogo visual para distribuidores
+
+- **Rediseño completo de `templates/pdfCatalogo.php`:** ahora es un catálogo de exhibición en **tabloide vertical (792 × 1224 pt)** para imprimir y dejar en el negocio del distribuidor.
+- **Sin datos comerciales:** se eliminaron costo, precio de lista y leyenda de IVA. Cada producto muestra únicamente foto grande, código y nombre.
+- **Imágenes protagonistas:** cuadrícula de 2 columnas × 3 filas por página, fotos de 1000 × 1000 px incrustadas en base64 (≈303 ppi) y cabecera tipo portada con logo, negocio, contacto y fecha. Cada negocio empieza en página nueva; las páginas interiores repiten una cabecera compacta y numeran el pie.
+- **Datos:** `Productos::paraPdf()` incluye solo productos activos y los agrupa por los negocios asignados en `producto_empresa`; ya no devuelve `precio`.
+- **Tamaño de papel:** `Documentos::componer()` acepta el papel además de la orientación y el catálogo llama `setPaper('tabloid', 'portrait')`. La caché de PDFs también usa el papel en su clave.
+
+### Pruebas y documentación
+
+- `pruebas/probar_ronda2.mjs` se actualizó: valida tabloide vertical, ausencia de costo/IVA/precio, imágenes de alta resolución, lista de precios con IVA y la nueva ruta histórica. Resultado local: **86 correctas · 0 fallos**.
+- `includes/manual.php` y `MANUAL_USUARIO.md` documentan las dos exportaciones y el histórico de ventas.
+- **Sin migraciones de base de datos.**

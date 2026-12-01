@@ -353,8 +353,9 @@ medidas están en `_cotizador.scss` y `templates/pdfCotizaciones.php`.
 ### 9.5 Productos (`/admin/productos`)
 Catálogo por negocio con SKU, unidad, categoría, descripción, precio de lista y
 stock. Imágenes **sólo** por `<input type="file">`. Botones de cabecera:
-*Exportar catálogo de productos* y *Nuevo producto*. El listado se ordena por
-código (SKU).
+*Exportar catálogo de productos* (tabloide visual para distribuidores),
+*Exportar lista de precios* (por negocio, con IVA) y *Nuevo producto*. El
+listado se ordena por código (SKU).
 
 ### 9.6 Cotizaciones (`/admin/cotizaciones`)
 
@@ -420,7 +421,8 @@ precio_unitario = precios_cliente (cliente + producto)  si existe
 
 ### 10.3 IVA
 `cotizaciones.aplica_iva = 1` → `iva = base × 16 %`; `total = base + iva −
-descuentos`. El PDF de catálogo incluye la leyenda de IVA **por empresa**.
+descuentos`. El catálogo visual para distribuidores **no** lleva precios ni
+leyenda de IVA; la lista de precios por negocio sí muestra el aviso de IVA.
 
 ### 10.4 Folio
 `FOL-<año>-<NNNN>` (`FOL-2026-0001`), correlativo por año, se asigna al crear
@@ -451,7 +453,8 @@ balance agrupa por `numero_pedido`.
 | Plantilla | Ruta | Qué exporta |
 |---|---|---|
 | `pdfCotizaciones.php` | `/admin/cotizaciones/pdf?id=` | Cotización con logo, renglones, totales, total en letras. |
-| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo: Imagen · Clave · Nombre · Costo, sin totales, filas compactas. |
+| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo visual para distribuidores en tabloide vertical: Imagen · Código · Nombre, sin precios ni IVA. |
+| `pdfListaPrecios.php` | `/admin/productos/lista-precios?id=` | Lista de precios por negocio: Imagen · Código · Nombre · Precio de lista + IVA. |
 | `pdfInventario.php` | `/admin/inventario/pdf` | Cierre de inventario. |
 | `pdfProveedores.php` | `/admin/proveedores/pdf` | Entradas de proveedores con leyenda de IVA. |
 
@@ -612,7 +615,7 @@ node pruebas/esquema.mjs /admin/clientes/detalle?id=15   # árbol de encabezados
 | Archivo | Comprobaciones | Cubre |
 |---|---|---|
 | `probar_ronda.mjs` | **46** | Catálogo, logo de pantalla y PDF (medido contra el tope leído de la fuente), balance del proveedor, contador de pendientes, campo Monto, PDF de catálogo y proveedores, desbordamiento en 1440 y 390 px. |
-| `probar_ronda2.mjs` | **67** | Leyenda de IVA por empresa, tabla de catálogo compacta, tope de logo en `.scss` **y** plantilla PDF (que coincidan), estado del balance, filtro por categoría, `categoria` como entero con catálogo fijo, otros PDF, desbordamiento. |
+| `probar_ronda2.mjs` | **86** | Catálogo visual tabloide sin precios/IVA, lista de precios por negocio, histórico de ventas, tope de logo en `.scss` **y** plantilla PDF (que coincidan), estado del balance, filtro por categoría, `categoria` como entero con catálogo fijo, otros PDF, desbordamiento. |
 | `probar_categorias.mjs` | **56** | CRUD de categorías de proveedor, guardia de borrado, filtros, estado vacío, endpoints GET/POST, desbordamiento. |
 
 **Principio de diseño de las suites:** cada una crea sus **propios** datos

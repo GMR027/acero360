@@ -86,6 +86,12 @@ Antes de cotizar necesitas a quién y qué ofrecer.
 1. Productos → «Nuevo producto». Pon nombre, precio de lista, unidad y una foto.
 2. Las existencias (cuántas piezas tienes) se manejan en Inventario.
 
+### Exportar catálogo y lista de precios
+
+1. Catálogo de productos → «Exportar catálogo de productos» genera un PDF tabloide vertical para distribuidores: una sección por negocio, con foto grande, código y nombre. No muestra costos, precios ni IVA.
+2. «Exportar lista de precios» abre una ventana para elegir el negocio. El PDF en carta trae imagen, código, nombre, precio de lista y el aviso de que los precios no incluyen IVA (16%).
+3. Ambas exportaciones incluyen solo productos activos; si un producto está asignado a varios negocios, aparece en el catálogo y en la lista de cada uno.
+
 > **Consejos**
 > - Un producto inactivo no se puede cotizar ni vender, pero se conserva su historial.
 
@@ -197,6 +203,11 @@ Un solo apartado para vender, preparar, entregar y dar seguimiento: arriba tiene
 
 1. Operación Comercial → pestaña «Ventas» → «Nueva venta». Elige negocio, cliente, fecha y los productos (el cliente se busca escribiendo: nombre, empresa, alias o RFC).
 2. Al guardar se descuenta el inventario y nace el ingreso en Contabilidad.
+
+### Consultar el histórico de ventas
+
+1. Menú → «Histórico de ventas», debajo de «Histórico de cotizaciones». Reúne ventas directas y cotizaciones vendidas con los mismos filtros del histórico de cotizaciones: búsqueda, negocio, cliente, estado y fechas.
+2. Es una vista de consulta: abre el expediente de cada venta. Para entregar, facturar o cobrar usa la pestaña «Ventas» de Operación Comercial.
 
 ### Ver lo que hay que entregar
 

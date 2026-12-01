@@ -22,6 +22,12 @@ $pagina    = paginacion($porPagina, $total);
 $productos = \App\Productos::mostrarTodos($pagina['limite'], $pagina['offset'], $termino, $empresaId, $estado);
 
 $empresas = \App\Empresas::mostrarTodos(100, 0);
+$empresasActivas = array_values(array_filter(
+    $empresas,
+    static function ($empresa): bool {
+        return (int) $empresa->activa === 1;
+    }
+));
 
 /** URL del listado conservando los filtros activos. */
 $rutaBase = '/admin/productos';
@@ -48,6 +54,9 @@ template('header', [
         . '<a class="btn btn--secundario" href="/admin/productos/pdf">'
         . '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">picture_as_pdf</span>'
         . '<span>Exportar catálogo de productos</span></a>'
+        . '<a class="btn btn--secundario" href="/admin/productos/lista-precios" data-lista-precios>'
+        . '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">sell</span>'
+        . '<span>Exportar lista de precios</span></a>'
         . '<a class="btn btn--primario" href="/admin/productos/crear">'
         . '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:1.125rem">add_box</span>'
         . '<span>Nuevo producto</span></a>',
@@ -203,5 +212,12 @@ template('header', [
         ?>
     <?php endif; ?>
 </section>
+
+<?php
+template('modalListaPrecios', [
+    'empresas'          => $empresasActivas,
+    'empresaSeleccionada' => $empresaId,
+]);
+?>
 
 <?php template('footer'); ?>
