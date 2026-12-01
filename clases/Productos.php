@@ -441,18 +441,19 @@ class Productos
      * El catálogo es una pieza de exhibición: NO lleva precios, costos ni
      * leyenda de IVA. Solo incluye productos ACTIVOS y los agrupa por los
      * negocios a los que están asignados en `producto_empresa`, de modo que
-     * un producto compartido aparece en el catálogo de cada negocio.
+     * un producto compartido aparece en el catálogo de cada negocio. Las
+     * categorías con «prueba» en el nombre se excluyen: son datos internos.
      *
      * @return array<int, array{
      *   id: int, nombre: string, logo: string, rfc: string, telefono: string,
      *   email: string, direccion: string, ciudad: string, estado: string, cp: string,
-     *   productos: array<int, array{sku: string, nombre: string, imagen: string}>
+     *   productos: array<int, array{sku: string, nombre: string, categoria: string, imagen: string}>
      * }>
      */
     public static function paraPdf(): array
     {
         $resultado = self::$db->query(
-            'SELECT p.sku, p.nombre, p.imagen,
+            'SELECT p.sku, p.nombre, p.categoria, p.imagen,
                     e.id AS empresa_id, e.nombre AS empresa_nombre, e.logo AS empresa_logo,
                     e.rfc AS empresa_rfc, e.telefono AS empresa_telefono,
                     e.email AS empresa_email, e.direccion AS empresa_direccion,
@@ -462,6 +463,7 @@ class Productos
                JOIN producto_empresa pe ON pe.producto_id = p.id
                JOIN empresas e ON e.id = pe.empresa_id
               WHERE e.activa = 1 AND p.activo = 1
+                AND (p.categoria IS NULL OR LOWER(p.categoria) NOT LIKE \'%prueba%\')
               ORDER BY ' . self::ordenPorCodigo()
         );
 
@@ -487,9 +489,10 @@ class Productos
             }
 
             $empresas[$empresaId]['productos'][] = [
-                'sku'    => (string) ($fila['sku'] ?? ''),
-                'nombre' => (string) $fila['nombre'],
-                'imagen' => (string) ($fila['imagen'] ?? ''),
+                'sku'       => (string) ($fila['sku'] ?? ''),
+                'nombre'    => (string) $fila['nombre'],
+                'categoria' => (string) ($fila['categoria'] ?? ''),
+                'imagen'    => (string) ($fila['imagen'] ?? ''),
             ];
         }
 
@@ -502,7 +505,8 @@ class Productos
      *
      * A diferencia del catálogo visual, la lista de precios sí incluye el
      * precio de lista y se exporta para un solo negocio. Un producto asignado
-     * a varios negocios aparece en la lista de cada uno.
+     * a varios negocios aparece en la lista de cada uno. Las categorías con
+     * «prueba» en el nombre se excluyen: son datos internos.
      *
      * @return array{empresa: Empresas, productos: array<int, array{
      *   sku: string, nombre: string, categoria: string, unidad: string,
@@ -520,6 +524,7 @@ class Productos
             "SELECT p.sku, p.nombre, p.categoria, p.unidad, p.precio, p.imagen
                FROM productos p
               WHERE p.activo = 1
+                AND (p.categoria IS NULL OR LOWER(p.categoria) NOT LIKE '%prueba%')
                 AND (p.empresa_id = ? OR EXISTS (
                         SELECT 1 FROM producto_empresa pe
                          WHERE pe.producto_id = p.id AND pe.empresa_id = ?

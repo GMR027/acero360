@@ -2,20 +2,26 @@
 /**
  * templates/pdfListaPrecios.php — Lista de precios de UN negocio.
  *
- * Documento en carta vertical con tarjetas de producto: imagen, código,
- * nombre, unidad y precio de lista. Todos los importes son de lista y NO
- * incluyen IVA (16%); el aviso se repite arriba y al pie.
+ * Documento en tabloide vertical (11 × 17 in) con dos hojas:
  *
- * dompdf sólo entiende un subconjunto de CSS: por eso se usan tablas para
- * maquetar y las imágenes se insertan en base64 (nunca sale a Internet).
+ *   1. La lista: todos los productos activos con foto, código, categoría,
+ *      nombre, unidad y precio de lista. Los importes NO incluyen IVA (16%).
+ *   2. El portal: una hoja oscura con la dirección del portal del negocio,
+ *      un QR y los pasos para solicitar acceso. Soluciones en Acero permite
+ *      hacer pedidos; Canastillas de la Baja sólo consulta pedidos.
+ *
+ * dompdf sólo entiende un subconjunto de CSS: se maqueta con tablas, colores
+ * sólidos y fuentes incrustadas. Las imágenes y el QR se insertan en base64
+ * para que el PDF no dependa de Internet.
  *
  * Variables esperadas:
  *   $negocio   — objeto App\Empresas del negocio seleccionado.
  *   $productos — productos activos (sku, nombre, categoria, unidad, precio, imagen).
+ *   $portal    — datos de App\Portales::paraEmpresa($negocio), o null.
  *   $fecha     — fecha de exportación en formato legible (dd/mm/aaaa).
  */
 
-/** Ruta absoluta de una imagen, o '' si no existe. */
+/** Ruta absoluta de un archivo de public/image, o '' si no existe. */
 $archivoAbsoluto = static function (?string $archivo): string {
     $archivo = trim((string) $archivo);
     if ($archivo === '' || strpos($archivo, '..') !== false) {
@@ -26,7 +32,7 @@ $archivoAbsoluto = static function (?string $archivo): string {
     return is_file($ruta) ? $ruta : '';
 };
 
-/** Imagen en base64 lista para src="", o '' si no hay archivo. */
+/** Imagen completa en base64, o '' si no existe. */
 $imagenBase64 = static function (?string $archivo) use ($archivoAbsoluto): string {
     $ruta = $archivoAbsoluto($archivo);
     if ($ruta === '') {
@@ -59,18 +65,21 @@ $miniaturaBase64 = static function (?string $archivo) use ($imagenBase64): strin
     return $datos !== '' ? $datos : $imagenBase64($archivo);
 };
 
-/** Agrupa los productos por categoría conservando el orden recibido. */
-$categorias = [];
-foreach ($productos as $producto) {
-    $categoria = trim((string) ($producto['categoria'] ?? ''));
-    $clave = $categoria !== '' ? $categoria : 'Otros productos';
-
-    if (!isset($categorias[$clave])) {
-        $categorias[$clave] = [];
+/** Archivo SVG (QR) en base64. */
+$svgBase64 = static function (?string $ruta): string {
+    if ($ruta === null || $ruta === '' || !is_file($ruta)) {
+        return '';
     }
-    $categorias[$clave][] = $producto;
-}
 
+    $datos = file_get_contents($ruta);
+    if ($datos === false) {
+        return '';
+    }
+
+    return 'data:image/svg+xml;base64,' . base64_encode($datos);
+};
+
+/** Contacto del negocio en una sola línea. */
 $contacto = array_filter([
     trim((string) ($negocio->rfc ?? '')) !== '' ? 'RFC ' . trim((string) $negocio->rfc) : '',
     trim((string) ($negocio->telefono ?? '')) !== '' ? 'Tel. ' . trim((string) $negocio->telefono) : '',
@@ -87,8 +96,59 @@ if ($direccion) {
     $contacto[] = implode(', ', $direccion);
 }
 
-$logo = \App\Imagenes::logoPdfHtml($negocio->logo, (string) $negocio->nombre, 0.9);
-$leyendaIva = 'Todos los precios son de lista, en pesos mexicanos (MXN), y NO incluyen IVA (16%).';
+$logo        = \App\Imagenes::logoPdfHtml($negocio->logo, (string) $negocio->nombre, 0.9);
+$leyendaIva  = 'Todos los precios son de lista, en pesos mexicanos (MXN), y NO incluyen IVA (16%).';
+$qr          = $svgBase64(\App\Portales::qrRuta($portal));
+$total       = count($productos);
+$unaColumna  = $total <= 6;
+$mitad       = (int) ceil($total / 2);
+$columnas    = $unaColumna
+    ? [$productos]
+    : [array_slice($productos, 0, $mitad), array_slice($productos, $mitad)];
+if (!$unaColumna && count($columnas[1]) < count($columnas[0])) {
+    $columnas[1][] = ['__relleno' => true];
+}
+$claseFila   = $total <= 3 ? ' precio--grande' : ($unaColumna ? ' precio--una' : '');
+if ($total >= 15) {
+    $claseFila .= ' precio--compacto precio--ultra';
+} elseif ($total >= 14) {
+    $claseFila .= ' precio--compacto';
+}
+$hayPortal   = is_array($portal);
+$esPedidos   = $hayPortal && ($portal['modo'] ?? '') === 'pedidos';
+
+/** Pinta una fila de producto. */
+$filaProducto = static function (array $producto, string $claseFila = '') use ($miniaturaBase64): string {
+    $imagen = $miniaturaBase64($producto['imagen'] !== '' ? $producto['imagen'] : null);
+    $sku    = trim((string) ($producto['sku'] ?? '')) !== '' ? (string) $producto['sku'] : 'SIN CÓDIGO';
+    $unidad = trim((string) ($producto['unidad'] ?? ''));
+
+    $html  = '<table class="precio' . $claseFila . '">';
+    $html .= '<tr>';
+    $html .= '<td class="precio__foto">';
+    if ($imagen !== '') {
+        $html .= '<img src="' . $imagen . '" alt="' . escaparValores($producto['nombre']) . '">';
+    } else {
+        $html .= '<span class="precio__sin-foto">Sin imagen</span>';
+    }
+    $html .= '</td>';
+    $html .= '<td class="precio__datos">';
+    $html .= '<div class="precio__categoria">' . escaparValores((string) ($producto['categoria'] ?? 'Otros productos')) . '</div>';
+    $html .= '<div class="precio__sku">' . escaparValores($sku) . '</div>';
+    $html .= '<div class="precio__nombre">' . escaparValores($producto['nombre']) . '</div>';
+    if ($unidad !== '') {
+        $html .= '<div class="precio__unidad">Precio por ' . escaparValores($unidad) . '</div>';
+    }
+    $html .= '</td>';
+    $html .= '<td class="precio__importe">';
+    $html .= '<div class="precio__etiqueta">Precio de lista</div>';
+    $html .= '<div class="precio__monto">' . formatoMoneda($producto['precio']) . '</div>';
+    $html .= '<div class="precio__iva">+ IVA 16%</div>';
+    $html .= '</td>';
+    $html .= '</tr></table>';
+
+    return $html;
+};
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -96,289 +156,957 @@ $leyendaIva = 'Todos los precios son de lista, en pesos mexicanos (MXN), y NO in
     <meta charset="utf-8">
     <title>Lista de precios · <?= escaparValores($negocio->nombre) ?></title>
     <style>
-        * { box-sizing: border-box; }
+        @font-face {
+            font-family: 'Barlow Condensed';
+            font-style: normal;
+            font-weight: 600;
+            src: url('fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Barlow Condensed';
+            font-style: normal;
+            font-weight: 700;
+            src: url('fonts/BarlowCondensed-Bold.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 400;
+            src: url('fonts/Inter-Regular.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 600;
+            src: url('fonts/Inter-SemiBold.ttf') format('truetype');
+        }
 
+        @page { margin: 0; }
+        * { box-sizing: border-box; }
         body {
             margin: 0;
-            padding: 1.2rem;
-            font-family: Helvetica, Arial, sans-serif;
-            font-size: 10px;
-            line-height: 1.4;
-            color: #3f3f46;
+            padding: 0;
+            background-color: #f4f5f7;
+            color: #1b1f24;
+            font-family: 'Inter', Helvetica, Arial, sans-serif;
+            font-size: 8pt;
+            line-height: 1.35;
         }
-
         p { margin: 0; }
+        table { border-collapse: collapse; }
 
-        table.cabecera {
-            width: 100%;
-            border-collapse: collapse;
-            border-bottom: 3px solid #4679a6;
-            margin-bottom: 0.55rem;
-        }
-        table.cabecera td {
-            vertical-align: bottom;
-            padding: 0 0 0.45rem;
-        }
-        .cabecera__logo { width: 2.1rem; }
-        .cabecera__logo img { display: block; }
-        .cabecera__marca {
-            font-size: 13px;
-            font-weight: 700;
-            color: #4679a6;
-        }
-        .cabecera__contacto {
-            margin-top: 0.12rem;
-            font-size: 8.5px;
-            color: #6b6b70;
-            line-height: 1.5;
-        }
-        .cabecera__derecha { text-align: right; }
-        .cabecera__etiqueta {
+        .hoja { page-break-after: always; }
+        .hoja--ultima { page-break-after: auto; }
+
+        /* Franja superior. */
+        table.barra-superior { width: 100%; height: 5px; }
+        table.barra-superior td { height: 5px; padding: 0; }
+        .barra-naranja { width: 32%; background-color: #f37736; }
+        .barra-azul { width: 68%; background-color: #124d84; }
+
+        /* Cabecera de la lista. */
+        table.cabecera { width: 100%; background-color: #0f1114; }
+        table.cabecera td { vertical-align: middle; padding: 0.18in 0.28in; }
+        .cabecera__logo { width: 3.05in; }
+        .logo-caja {
             display: inline-block;
-            padding: 0.18rem 0.42rem;
-            background-color: #eaf1f8;
-            border: 1px solid #c7dcef;
-            border-radius: 3px;
-            font-size: 8px;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: #4679a6;
-        }
-        h1 {
-            margin: 0.2rem 0 0.12rem;
-            font-size: 22px;
-            line-height: 1.05;
-            color: #38648c;
-        }
-        .cabecera__fecha { font-size: 8.5px; color: #6b6b70; }
-
-        .aviso-iva {
-            margin-bottom: 0.6rem;
-            padding: 0.42rem 0.55rem;
-            background-color: #fff8e6;
-            border: 1px solid #f0dfae;
-            border-radius: 3px;
-            font-size: 9px;
-            font-weight: 700;
-            color: #7a6115;
-            text-align: center;
-        }
-
-        .categoria { margin-bottom: 0.55rem; }
-        table.categoria__titulo {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 0.22rem;
-            border-bottom: 1px solid #c7dcef;
-            page-break-after: avoid;
-        }
-        table.categoria__titulo td {
-            padding: 0 0 0.16rem;
-            vertical-align: bottom;
-        }
-        .categoria__nombre {
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.07em;
-            text-transform: uppercase;
-            color: #4679a6;
-        }
-        .categoria__cuenta {
-            text-align: right;
-            font-size: 8px;
-            color: #6b6b70;
-        }
-
-        table.rejilla { width: 100%; border-collapse: collapse; }
-        table.rejilla td.celda {
-            width: 50%;
-            padding: 0.1rem;
-            vertical-align: top;
-            page-break-inside: avoid;
-        }
-        table.producto {
-            width: 100%;
-            border-collapse: collapse;
-            background-color: #fbfcfd;
-            border: 1px solid #e1e8ef;
+            padding: 0.08in 0.12in;
+            background-color: #ffffff;
             border-radius: 4px;
         }
-        table.producto td { vertical-align: top; }
-        .producto__foto {
-            padding: 0.13rem;
+        .logo-caja img { display: block; }
+        .cabecera__marca {
+            margin-top: 0.05in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8.5pt;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #a2abb6;
+        }
+        .cabecera__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .cabecera__titulo {
+            margin: 0.02in 0 0.03in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 29pt;
+            font-weight: 700;
+            line-height: 0.95;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .cabecera__negocio {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 13.5pt;
+            font-weight: 600;
+            line-height: 1.05;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .cabecera__contacto {
+            margin-top: 0.03in;
+            font-size: 6.8pt;
+            line-height: 1.45;
+            color: #a2abb6;
+        }
+        .cabecera__derecha { width: 1.9in; text-align: right; }
+        .cabecera__iva {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 42pt;
+            font-weight: 700;
+            line-height: 0.85;
+            color: #f37736;
+        }
+        .cabecera__iva-label {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
+            font-weight: 600;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .cabecera__fecha {
+            margin-top: 0.07in;
+            font-size: 6.8pt;
+            color: #a2abb6;
+        }
+        .cabecera__nota {
+            margin-top: 0.03in;
+            font-size: 6.6pt;
+            color: #d7dde4;
+        }
+        .linea-naranja { height: 4px; background-color: #f37736; }
+
+        /* Franja de líneas incluidas. */
+        table.lineas {
+            width: 100%;
+            background-color: #eef1f5;
+            border-bottom: 1px solid #d9dee5;
+        }
+        table.lineas td { padding: 0.06in 0.28in; vertical-align: middle; }
+        .lineas__etiqueta {
+            width: 1.05in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.6pt;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .lineas__texto { font-size: 7pt; color: #3f464f; }
+
+        /* Cuerpo de la lista: una columna para listas pequeñas, dos para el resto. */
+        .contenido { padding: 0.14in 0.2in 0; height: 13.55in; }
+        table.columnas { width: 100%; }
+        table.columnas > tbody > tr > td.columna {
+            width: 50%;
+            padding: 0.05in;
+            vertical-align: top;
+        }
+        table.columnas--una > tbody > tr > td.columna { width: 100%; }
+        table.precio {
+            width: 100%;
+            height: 1.8in;
+            margin-bottom: 0.09in;
             background-color: #ffffff;
-            border-right: 1px solid #edf1f5;
+            border: 1px solid #d9dee5;
+        }
+        table.precio--una { height: 2.15in; }
+        table.precio--grande { height: 3.2in; }
+        table.precio--compacto { height: 1.6in; }
+        table.precio--ultra { height: 1.45in; }
+        table.precio--ultra .precio__nombre { font-size: 9.4pt; }
+        table.precio--ultra .precio__categoria { font-size: 5.6pt; }
+        table.precio--compacto td.precio__datos { padding: 0.055in 0.09in; }
+        table.precio--compacto td.precio__foto { padding: 0.055in; }
+        table.precio--compacto .precio__nombre { font-size: 10.2pt; line-height: 1; }
+        table.precio--compacto .precio__categoria { font-size: 5.9pt; }
+        table.precio--compacto .precio__sku { font-size: 8.5pt; }
+        table.precio--compacto .precio__unidad { display: none; }
+        table.precio--compacto .precio__monto { font-size: 17pt; }
+        table.precio--compacto .precio__iva { margin-top: 0.025in; }
+        table.precio--cta {
+            background-color: #124d84;
+            border-color: #124d84;
+        }
+        table.precio--cta td { padding: 0.16in 0.18in; vertical-align: middle; }
+        .precio-cta__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.5pt;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #ffb27a;
+        }
+        .precio-cta__titulo {
+            margin-top: 0.05in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 18pt;
+            font-weight: 700;
+            line-height: 0.95;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .precio-cta__texto { margin-top: 0.06in; font-size: 7.5pt; line-height: 1.45; color: #d7dde4; }
+        .precio-cta__dato {
+            margin-top: 0.08in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            color: #ffffff;
+        }
+        table.precio td { vertical-align: middle; padding: 0.08in; }
+        td.precio__foto {
+            width: 1.32in;
+            background-color: #e9edf2;
             text-align: center;
         }
-        .producto__foto img {
+        .precio__foto img {
             display: block;
-            width: 3.9rem;
-            height: 3.9rem;
+            width: 1.16in;
+            height: 1.16in;
             margin: 0 auto;
         }
-        .producto__sin-foto {
+        .precio__sin-foto {
             display: block;
-            width: 3.9rem;
-            height: 3.9rem;
-            line-height: 3.9rem;
+            width: 1.16in;
+            height: 1.16in;
+            line-height: 1.16in;
             margin: 0 auto;
-            background-color: #f2f5f8;
-            border: 1px dashed #c7dcef;
-            color: #9aa8b5;
-            font-size: 8px;
+            background-color: #f6f7f9;
+            border: 1px dashed #b9c2cc;
+            color: #8a949f;
+            font-size: 6.5pt;
             text-align: center;
         }
-        .producto__datos { padding: 0.14rem 0.2rem 0.14rem 0.26rem; }
-        .producto__codigo {
+        table.precio--una td.precio__foto { width: 1.6in; }
+        table.precio--una .precio__foto img {
+            width: 1.45in;
+            height: 1.45in;
+        }
+        table.precio--una .precio__sin-foto {
+            width: 1.45in;
+            height: 1.45in;
+            line-height: 1.45in;
+        }
+        table.precio--grande td.precio__foto { width: 2.45in; }
+        table.precio--grande .precio__foto img {
+            width: 2.2in;
+            height: 2.2in;
+        }
+        table.precio--grande .precio__sin-foto {
+            width: 2.2in;
+            height: 2.2in;
+            line-height: 2.2in;
+        }
+        table.precio--grande .precio__nombre { font-size: 14pt; }
+        table.precio--grande .precio__monto { font-size: 22pt; }
+        td.precio__datos { padding: 0.08in 0.1in; }
+        .precio__categoria {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.2pt;
+            font-weight: 600;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .precio__sku {
             display: inline-block;
-            padding: 0 3px;
-            background-color: #eaf1f8;
-            border: 1px solid #c7dcef;
-            border-radius: 2px;
-            font-family: Courier, monospace;
-            font-size: 7.5px;
+            margin-top: 0.035in;
+            padding: 0.02in 0.07in;
+            background-color: #0f1114;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 10pt;
             font-weight: 700;
-            color: #4679a6;
+            letter-spacing: 0.06em;
+            color: #ff9a3c;
         }
-        .producto__nombre {
-            margin-top: 0.12rem;
-            font-size: 9.4px;
-            line-height: 1.3;
+        .precio__nombre {
+            margin-top: 0.035in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 11pt;
+            font-weight: 600;
+            line-height: 1.02;
+            text-transform: uppercase;
+            color: #15191e;
+        }
+        .precio__unidad { margin-top: 0.035in; font-size: 6.5pt; color: #6b7480; }
+        td.precio__importe {
+            width: 1.45in;
+            padding-left: 0.02in;
+            padding-right: 0.13in;
+            text-align: right;
+        }
+        .precio__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 5.8pt;
+            font-weight: 600;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #6b7480;
+        }
+        .precio__monto {
+            margin-top: 0.02in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 19pt;
             font-weight: 700;
-            color: #3f3f46;
+            line-height: 1;
+            color: #124d84;
         }
-        .producto__unidad {
-            margin-top: 0.08rem;
-            font-size: 7.5px;
-            color: #6b6b70;
-        }
-        .producto__precio {
-            margin-top: 0.12rem;
-            font-size: 13.5px;
-            line-height: 1.15;
-            font-weight: 700;
-            color: #38648c;
-        }
-        .producto__iva {
+        .precio__iva {
             display: inline-block;
-            margin-left: 0.12rem;
-            padding: 0 3px;
-            background-color: #fff8e6;
-            border: 1px solid #f0dfae;
-            border-radius: 2px;
-            font-size: 7px;
+            margin-top: 0.04in;
+            padding: 0.015in 0.05in;
+            background-color: #fff3e8;
+            border: 1px solid #f4c9a8;
+            font-size: 5.8pt;
+            font-weight: 600;
+            color: #a84e16;
+        }
+
+        /* Bloque de condiciones para listas pequeñas. */
+        table.condiciones {
+            width: 100%;
+            margin-top: 0.1in;
+            background-color: #ffffff;
+            border: 1px solid #d9dee5;
+        }
+        table.condiciones td { padding: 0.12in 0.16in; vertical-align: top; }
+        .condiciones__titulo {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
             font-weight: 700;
-            color: #7a6115;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .condiciones__texto { margin-top: 0.04in; font-size: 7pt; line-height: 1.45; color: #3f464f; }
+
+        /* Banda de cierre para listas de 1 a 3 productos. */
+        table.cta-banda {
+            width: 100%;
+            height: 2.0in;
+            margin-top: 0.12in;
+        }
+        table.cta-banda td { padding: 0.24in 0.3in; vertical-align: middle; }
+        td.cta-banda__portal { width: 55%; background-color: #124d84; }
+        td.cta-banda__whatsapp { width: 45%; background-color: #0f1114; }
+        .cta-banda__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #ffb27a;
+        }
+        .cta-banda__titulo {
+            margin-top: 0.06in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 24pt;
+            font-weight: 700;
+            line-height: 0.95;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .cta-banda__texto { margin-top: 0.06in; font-size: 8.5pt; color: #d7dde4; }
+        .cta-banda__dato {
+            margin-top: 0.08in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 14pt;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        /* Pie de la lista. */
+        table.pie {
+            width: 100%;
+            background-color: #0f1114;
+            border-top: 4px solid #f37736;
+        }
+        table.pie td { padding: 0.12in 0.28in; vertical-align: middle; }
+        .pie__marca {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 9pt;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .pie__contacto { font-size: 6.3pt; color: #a2abb6; }
+        .pie__centro { text-align: center; }
+        .pie__aviso {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.6pt;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #ff9a3c;
+        }
+        .pie__acceso { font-size: 6.3pt; color: #a2abb6; }
+        .pie__pagina {
+            text-align: right;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 10pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+
+        /* Hoja del portal. */
+        table.portal {
+            width: 100%;
+            height: 16.95in;
+            background-color: #0f1114;
+        }
+        table.portal td.portal__pad {
+            height: 15.3in;
+            padding: 0.45in 0.42in 0;
             vertical-align: middle;
         }
-
-        .sin-productos {
-            padding: 0.7rem;
-            border: 1px dashed #e1e8ef;
-            font-size: 9px;
-            color: #64646a;
-            text-align: center;
+        table.portal td.portal__pie {
+            height: 0.55in;
+            padding: 0 0.42in 0.2in;
+            vertical-align: bottom;
+        }
+        table.portal-cabecera { width: 100%; }
+        table.portal-cabecera td { vertical-align: middle; }
+        .portal__logo { width: 4.1in; }
+        .portal__logo-caja {
+            display: inline-block;
+            padding: 0.09in 0.14in;
+            background-color: #ffffff;
+            border-radius: 4px;
+        }
+        .portal__logo-caja img { display: block; }
+        .portal__etiqueta {
+            text-align: right;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 9pt;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #ff9a3c;
+        }
+        .portal__subetiqueta {
+            margin-top: 0.04in;
+            text-align: right;
+            font-size: 6.5pt;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #a2abb6;
+        }
+        .portal__separador {
+            height: 4px;
+            margin: 0.26in 0 0.42in;
+            background-color: #f37736;
+        }
+        .portal__titulo {
+            margin: 0;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 78pt;
+            font-weight: 700;
+            line-height: 0.87;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .portal__titulo .naranja { color: #f37736; }
+        .portal__subtitulo {
+            max-width: 8.4in;
+            margin-top: 0.2in;
+            font-size: 14pt;
+            line-height: 1.35;
+            color: #c9d0d8;
         }
 
-        .pie {
-            margin-top: 0.7rem;
-            padding-top: 0.3rem;
-            border-top: 1px solid #e4e6ea;
-            font-size: 8px;
-            color: #77777d;
+        /* Tarjeta blanca con URL y QR. */
+        table.url {
+            width: 100%;
+            margin-top: 0.42in;
+            background-color: #ffffff;
+            border-radius: 4px;
+        }
+        table.url td { padding: 0.3in 0.3in; vertical-align: middle; }
+        .url__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 7pt;
+            font-weight: 600;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #124d84;
+        }
+        .url__texto {
+            margin-top: 0.05in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 24pt;
+            font-weight: 700;
+            line-height: 1;
+            color: #0f1114;
+        }
+        .url__nota { margin-top: 0.06in; font-size: 7.2pt; color: #5b6570; }
+        .url__qr {
+            width: 2.05in;
             text-align: center;
+        }
+        .url__qr img {
+            display: block;
+            width: 1.8in;
+            height: 1.8in;
+            margin: 0 auto;
+        }
+        .url__qr-texto {
+            margin-top: 0.04in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.8pt;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #0f1114;
+        }
+
+        /* Pasos. */
+        table.beneficios {
+            width: 100%;
+            margin-top: 0.24in;
+            border-top: 1px solid #2c333b;
+            border-bottom: 1px solid #2c333b;
+        }
+        table.beneficios td {
+            padding: 0.12in 0.1in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8.5pt;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #c9d0d8;
+        }
+        .beneficios__marca { color: #f37736; font-size: 11pt; font-weight: 700; }
+        table.pasos { width: 100%; margin-top: 0.36in; }
+        table.pasos td.paso {
+            width: 33.333%;
+            padding: 0.18in 0.18in;
+            vertical-align: top;
+            background-color: #15191e;
+            border: 1px solid #2c333b;
+        }
+        .paso__numero {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 30pt;
+            font-weight: 700;
+            line-height: 0.85;
+            color: #f37736;
+        }
+        .paso__titulo {
+            margin-top: 0.06in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 13.5pt;
+            font-weight: 700;
+            line-height: 0.98;
+            text-transform: uppercase;
+            color: #ffffff;
+        }
+        .paso__texto {
+            margin-top: 0.06in;
+            font-size: 7.4pt;
             line-height: 1.5;
+            color: #a2abb6;
         }
-        .pie strong { color: #7a6115; }
+
+        /* Nota de Canastillas. */
+        table.nota {
+            width: 100%;
+            margin-top: 0.22in;
+            background-color: #124d84;
+        }
+        table.nota td { padding: 0.12in 0.18in; vertical-align: middle; }
+        .nota__titulo {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
+            font-weight: 700;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: #ffb27a;
+        }
+        .nota__texto { margin-top: 0.02in; font-size: 8pt; color: #ffffff; }
+
+        /* Franja de acceso. */
+        table.acceso {
+            width: 100%;
+            margin-top: 0.36in;
+            background-color: #f37736;
+        }
+        table.acceso td { padding: 0.22in 0.24in; vertical-align: middle; }
+        .acceso__titulo {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 21pt;
+            font-weight: 700;
+            line-height: 1;
+            text-transform: uppercase;
+            color: #0f1114;
+        }
+        .acceso__texto { margin-top: 0.03in; font-size: 7.5pt; color: #2b1a10; }
+        .acceso__telefono {
+            text-align: right;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 28pt;
+            font-weight: 700;
+            line-height: 1;
+            color: #0f1114;
+        }
+        .acceso__telefono-label {
+            text-align: right;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.8pt;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #2b1a10;
+        }
+
+        /* Líneas disponibles en el portal. */
+        table.portal-lineas {
+            width: 100%;
+            margin-top: 0.28in;
+            background-color: #15191e;
+            border-left: 4px solid #f37736;
+        }
+        table.portal-lineas td { padding: 0.09in 0.14in; vertical-align: middle; }
+        .portal-lineas__etiqueta {
+            width: 1.5in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 7pt;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #ff9a3c;
+        }
+        .portal-lineas__texto { font-size: 8pt; color: #c9d0d8; }
+
+        /* Pie del portal. */
+        table.portal-pie { width: 100%; margin-top: 0.28in; border-top: 1px solid #2c333b; }
+        table.portal-pie td { padding-top: 0.12in; vertical-align: top; }
+        .portal-pie__texto { font-size: 6.5pt; color: #a2abb6; }
+        .portal-pie__pagina {
+            text-align: right;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 9pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #f37736;
+        }
     </style>
 </head>
 <body>
 
-<table class="cabecera">
-    <tr>
-        <td class="cabecera__logo">
-            <?php if ($logo !== '') : ?>
-                <?= $logo ?>
-            <?php endif; ?>
-        </td>
-        <td>
-            <div class="cabecera__marca"><?= escaparValores($negocio->nombre) ?></div>
-            <?php if ($contacto) : ?>
-                <div class="cabecera__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
-            <?php endif; ?>
-        </td>
-        <td class="cabecera__derecha">
-            <span class="cabecera__etiqueta">Precios de lista</span>
-            <h1>Lista de precios</h1>
-            <div class="cabecera__fecha">Vigente al <?= escaparValores($fecha) ?></div>
-        </td>
-    </tr>
-</table>
+<?php
+$categorias = [];
+foreach ($productos as $producto) {
+    $categoria = trim((string) ($producto['categoria'] ?? ''));
+    if ($categoria !== '' && !in_array($categoria, $categorias, true)) {
+        $categorias[] = $categoria;
+    }
+}
+$lineasTexto = implode(' · ', array_slice($categorias, 0, 5));
+if (count($categorias) > 5) {
+    $lineasTexto .= ' · y más';
+}
+if ($lineasTexto === '') {
+    $lineasTexto = 'Productos para instalación y obra';
+}
+?>
 
-<div class="aviso-iva"><?= escaparValores($leyendaIva) ?></div>
+<div class="hoja">
+    <table class="barra-superior">
+        <tr>
+            <td class="barra-naranja"></td>
+            <td class="barra-azul"></td>
+        </tr>
+    </table>
 
-<?php if (empty($productos)) : ?>
-    <p class="sin-productos">Este negocio no tiene productos activos asignados.</p>
-<?php else : ?>
-    <?php foreach ($categorias as $categoria => $productosCategoria) : ?>
-        <div class="categoria">
-            <table class="categoria__titulo">
+    <table class="cabecera">
+        <tr>
+            <td class="cabecera__logo">
+                <div class="logo-caja">
+                    <?php if ($logo !== '') : ?>
+                        <?= $logo ?>
+                    <?php else : ?>
+                        <strong style="font-size:13px;color:#0f1114"><?= escaparValores($negocio->nombre) ?></strong>
+                    <?php endif; ?>
+                </div>
+                <div class="cabecera__marca"><?= escaparValores($negocio->nombre) ?></div>
+            </td>
+            <td>
+                <div class="cabecera__etiqueta">Precios de lista · <?= $total ?> productos</div>
+                <h1 class="cabecera__titulo">Lista de precios</h1>
+                <div class="cabecera__negocio"><?= escaparValores($negocio->nombre) ?></div>
+                <?php if ($contacto) : ?>
+                    <div class="cabecera__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
+                <?php endif; ?>
+            </td>
+            <td class="cabecera__derecha">
+                <div class="cabecera__iva">16%</div>
+                <div class="cabecera__iva-label">IVA</div>
+                <div class="cabecera__fecha">Vigente al <?= escaparValores($fecha) ?></div>
+                <div class="cabecera__nota">Precios de lista en MXN<br>No incluyen IVA</div>
+            </td>
+        </tr>
+    </table>
+    <div class="linea-naranja"></div>
+
+    <table class="lineas">
+        <tr>
+            <td class="lineas__etiqueta">Líneas incluidas</td>
+            <td class="lineas__texto"><?= escaparValores($lineasTexto) ?></td>
+        </tr>
+    </table>
+
+    <div class="contenido">
+        <?php if (empty($productos)) : ?>
+            <p style="padding:0.5in;text-align:center;background:#fff;border:1px dashed #b9c2cc;font-size:10pt;color:#3f464f;">
+                Este negocio no tiene productos activos asignados.
+            </p>
+        <?php else : ?>
+            <table class="columnas<?= $unaColumna ? ' columnas--una' : '' ?>">
                 <tr>
-                    <td class="categoria__nombre"><?= escaparValores($categoria) ?></td>
-                    <td class="categoria__cuenta">
-                        <?= count($productosCategoria) ?> <?= count($productosCategoria) === 1 ? 'producto' : 'productos' ?>
-                    </td>
-                </tr>
-            </table>
-
-            <table class="rejilla">
-                <tbody>
-                    <?php foreach (array_chunk($productosCategoria, 2) as $fila) : ?>
-                        <tr>
-                            <?php foreach ($fila as $producto) :
-                                $imagen = $miniaturaBase64($producto['imagen'] !== '' ? $producto['imagen'] : null);
-                                ?>
-                                <td class="celda">
-                                    <table class="producto">
+                    <?php foreach ($columnas as $columna) : ?>
+                        <td class="columna">
+                            <?php foreach ($columna as $producto) : ?>
+                                <?php if (isset($producto['__relleno'])) : ?>
+                                    <table class="precio precio--cta">
                                         <tr>
-                                            <td class="producto__foto">
-                                                <?php if ($imagen !== '') : ?>
-                                                    <img src="<?= $imagen ?>" alt="<?= escaparValores($producto['nombre']) ?>">
+                                            <td>
+                                                <?php if ($hayPortal) : ?>
+                                                    <div class="precio-cta__etiqueta">Portal de clientes</div>
+                                                    <div class="precio-cta__titulo">Solicita tu acceso</div>
+                                                    <div class="precio-cta__texto">Consulta precios, existencias y el estado de tus pedidos en línea.</div>
+                                                    <div class="precio-cta__dato"><?= escaparValores((string) $portal['url_visible']) ?></div>
                                                 <?php else : ?>
-                                                    <span class="producto__sin-foto">Sin imagen</span>
+                                                    <div class="precio-cta__etiqueta">Atención a distribuidores</div>
+                                                    <div class="precio-cta__titulo">¿Necesitas otra medida?</div>
+                                                    <div class="precio-cta__texto">Cotiza por WhatsApp y te ayudamos a elegir el producto correcto.</div>
+                                                    <div class="precio-cta__dato"><?= escaparValores(trim((string) ($negocio->telefono ?? '')) !== '' ? (string) $negocio->telefono : 'Escríbenos por WhatsApp') ?></div>
                                                 <?php endif; ?>
-                                            </td>
-                                            <td class="producto__datos">
-                                                <span class="producto__codigo"><?= escaparValores($producto['sku'] !== '' ? $producto['sku'] : 'SIN CÓDIGO') ?></span>
-                                                <div class="producto__nombre"><?= escaparValores($producto['nombre']) ?></div>
-                                                <?php if (trim((string) $producto['unidad']) !== '') : ?>
-                                                    <div class="producto__unidad">Precio por <?= escaparValores($producto['unidad']) ?></div>
-                                                <?php endif; ?>
-                                                <div class="producto__precio">
-                                                    <?= formatoMoneda($producto['precio']) ?>
-                                                    <span class="producto__iva">+ IVA</span>
-                                                </div>
                                             </td>
                                         </tr>
                                     </table>
+                                <?php else : ?>
+                                    <?= $filaProducto($producto, $claseFila) ?>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </td>
+                    <?php endforeach; ?>
+                </tr>
+            </table>
+
+            <?php if ($total <= 5) : ?>
+                <table class="condiciones">
+                    <tr>
+                        <td>
+                            <div class="condiciones__titulo">Condiciones de envío</div>
+                            <div class="condiciones__texto">
+                                <?= escaparValores(mb_substr(trim((string) ($negocio->condiciones_envio ?? '')), 0, 260)) ?>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="condiciones__titulo">Condiciones de compra</div>
+                            <div class="condiciones__texto">
+                                <?= escaparValores(mb_substr(trim((string) ($negocio->condiciones_compra ?? '')), 0, 260)) ?>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            <?php endif; ?>
+
+            <?php if ($total <= 3 && $hayPortal) : ?>
+                <table class="cta-banda">
+                    <tr>
+                        <td class="cta-banda__portal">
+                            <div class="cta-banda__etiqueta">Portal de clientes</div>
+                            <div class="cta-banda__titulo">Solicita tu acceso</div>
+                            <div class="cta-banda__texto">Consulta precios, existencias y el estado de tus pedidos en línea.</div>
+                            <div class="cta-banda__dato"><?= escaparValores((string) $portal['url_visible']) ?></div>
+                        </td>
+                        <td class="cta-banda__whatsapp">
+                            <div class="cta-banda__etiqueta">Atención a distribuidores</div>
+                            <div class="cta-banda__titulo">¿Necesitas otra medida?</div>
+                            <div class="cta-banda__texto">Cotiza por WhatsApp y te ayudamos a elegir el producto correcto.</div>
+                            <div class="cta-banda__dato"><?= escaparValores((string) $portal['telefono_visible']) ?></div>
+                        </td>
+                    </tr>
+                </table>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+
+    <table class="pie">
+        <tr>
+            <td>
+                <div class="pie__marca"><?= escaparValores($negocio->nombre) ?></div>
+                <div class="pie__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
+            </td>
+            <td class="pie__centro">
+                <div class="pie__aviso"><?= escaparValores($leyendaIva) ?></div>
+                <?php if ($hayPortal) : ?>
+                    <div class="pie__acceso">Portal de clientes: <?= escaparValores((string) $portal['url_visible']) ?> · Solicita tu acceso</div>
+                <?php endif; ?>
+            </td>
+            <td class="pie__pagina">Página 01</td>
+        </tr>
+    </table>
+</div>
+
+<?php if ($hayPortal) : ?>
+    <div class="hoja hoja--ultima">
+        <table class="portal">
+            <tr>
+                <td class="portal__pad">
+                    <table class="portal-cabecera">
+                        <tr>
+                            <td class="portal__logo">
+                                <div class="portal__logo-caja">
+                                    <?php if ($logo !== '') : ?>
+                                        <?= $logo ?>
+                                    <?php else : ?>
+                                        <strong style="font-size:14px;color:#0f1114"><?= escaparValores($negocio->nombre) ?></strong>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="portal__etiqueta"><?= escaparValores((string) $portal['etiqueta']) ?></div>
+                                <div class="portal__subetiqueta"><?= escaparValores((string) $negocio->nombre) ?></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="portal__separador"></div>
+
+                    <h1 class="portal__titulo">
+                        <?php
+                        $palabras = preg_split('/\s+/', trim((string) $portal['titulo'])) ?: [];
+                        $lineas   = array_chunk($palabras, 2);
+                        $fuerte   = mb_strtolower((string) $portal['titulo_fuerte']);
+                        foreach ($lineas as $linea) {
+                            $partesLinea = [];
+                            foreach ($linea as $palabra) {
+                                $texto = escaparValores($palabra);
+                                if (mb_strtolower($palabra) === $fuerte) {
+                                    $texto = '<span class="naranja">' . $texto . '</span>';
+                                }
+                                $partesLinea[] = $texto;
+                            }
+                            echo implode(' ', $partesLinea) . '<br>';
+                        }
+                        ?>
+                    </h1>
+
+                    <div class="portal__subtitulo"><?= escaparValores((string) $portal['subtitulo']) ?></div>
+
+                    <table class="url">
+                        <tr>
+                            <td>
+                                <div class="url__etiqueta">Enlace oficial del portal</div>
+                                <div class="url__texto"><?= escaparValores((string) $portal['url_visible']) ?></div>
+                                <div class="url__nota">
+                                    <?= $esPedidos
+                                        ? 'Consulta precios, existencias y el estado de tus entregas.'
+                                        : 'Consulta el estado de tus pedidos y entregas.' ?>
+                                </div>
+                            </td>
+                            <td class="url__qr">
+                                <?php if ($qr !== '') : ?>
+                                    <img src="<?= $qr ?>" alt="Código QR del portal de <?= escaparValores((string) $negocio->nombre) ?>">
+                                <?php endif; ?>
+                                <div class="url__qr-texto">Escanea para entrar</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <?php if (!empty($portal['beneficios'])) : ?>
+                        <table class="beneficios">
+                            <tr>
+                                <?php foreach ($portal['beneficios'] as $beneficio) : ?>
+                                    <td><span class="beneficios__marca">+</span> <?= escaparValores((string) $beneficio) ?></td>
+                                <?php endforeach; ?>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+
+                    <table class="pasos">
+                        <tr>
+                            <?php foreach ($portal['pasos'] as $indice => $paso) : ?>
+                                <td class="paso">
+                                    <div class="paso__numero"><?= str_pad((string) ($indice + 1), 2, '0', STR_PAD_LEFT) ?></div>
+                                    <div class="paso__titulo"><?= escaparValores((string) $paso['titulo']) ?></div>
+                                    <div class="paso__texto"><?= escaparValores((string) $paso['texto']) ?></div>
                                 </td>
                             <?php endforeach; ?>
-                            <?php if (count($fila) === 1) : ?>
-                                <td class="celda"></td>
-                            <?php endif; ?>
                         </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endforeach; ?>
-<?php endif; ?>
+                    </table>
 
-<div class="pie">
-    <strong><?= escaparValores($leyendaIva) ?></strong><br>
-    Lista generada el <?= escaparValores($fecha) ?> · Acero 360
-</div>
+                    <?php if (trim((string) ($portal['nota'] ?? '')) !== '') : ?>
+                        <table class="nota">
+                            <tr>
+                                <td>
+                                    <div class="nota__titulo">Aviso importante</div>
+                                    <div class="nota__texto"><?= escaparValores((string) $portal['nota']) ?></div>
+                                </td>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+
+                    <table class="acceso">
+                        <tr>
+                            <td>
+                                <div class="acceso__titulo">Solicita tu acceso</div>
+                                <div class="acceso__texto">Te damos usuario y contraseña para entrar a la plataforma.</div>
+                            </td>
+                            <td>
+                                <div class="acceso__telefono">
+                                    <a href="<?= escaparValores((string) $portal['whatsapp']) ?>" style="color:#0f1114;text-decoration:none;"><?= escaparValores((string) $portal['telefono_visible']) ?></a>
+                                </div>
+                                <div class="acceso__telefono-label">WhatsApp directo · Solicita tu acceso</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <?php
+                    $lineasPortal = array_values(array_filter(
+                        $categorias,
+                        static fn (string $categoria): bool => mb_stripos($categoria, 'prueba') === false
+                    ));
+                    if ($lineasPortal) :
+                        ?>
+                        <table class="portal-lineas">
+                            <tr>
+                                <td class="portal-lineas__etiqueta">Líneas disponibles</td>
+                                <td class="portal-lineas__texto"><?= escaparValores(implode(' · ', array_slice($lineasPortal, 0, 6))) ?></td>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <tr>
+                <td class="portal__pie">
+                    <table class="portal-pie">
+                        <tr>
+                            <td>
+                                <div class="portal-pie__texto">
+                                    <?= escaparValores((string) $negocio->nombre) ?> · <?= escaparValores(implode(' · ', array_slice($contacto, 0, 3))) ?>
+                                </div>
+                            </td>
+                            <td class="portal-pie__pagina">Página 02</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </div>
+<?php endif; ?>
 
 </body>
 </html>

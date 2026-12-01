@@ -44,7 +44,8 @@ template('header', [
     <div>
         <p class="texto-secundario">
             Elige el negocio cuya lista de precios quieres exportar. El PDF incluye
-            imagen, código, nombre y precio de lista de cada producto activo.
+            imagen, código, nombre y precio de lista de cada producto activo, más una
+            hoja final para solicitar acceso a su portal de clientes.
         </p>
     </div>
 </section>

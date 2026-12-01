@@ -21,6 +21,8 @@ class Documentos
     private const ORIENTACION  = 'portrait';
     /** El catálogo para distribuidores se imprime en tabloide vertical (11 × 17 in). */
     private const PAPEL_CATALOGO = 'tabloid';
+    /** La lista de precios usa el mismo tabloide vertical para conservar la familia visual. */
+    private const PAPEL_LISTA = 'tabloid';
 
     /** @var string[] Mensajes de la última operación. */
     protected static $errores = [];
@@ -126,8 +128,14 @@ class Documentos
     {
         ob_start();
 
+        $secciones = Productos::paraPdf();
+        foreach ($secciones as &$seccion) {
+            $seccion['portal'] = Portales::paraEmpresa($seccion);
+        }
+        unset($seccion);
+
         \template('pdfCatalogo', [
-            'secciones' => Productos::paraPdf(),
+            'secciones' => $secciones,
             'fecha'     => date('d/m/Y'),
         ]);
 
@@ -176,6 +184,7 @@ class Documentos
         \template('pdfListaPrecios', [
             'negocio'   => $datos['empresa'],
             'productos' => $datos['productos'],
+            'portal'    => Portales::paraEmpresa($datos['empresa']),
             'fecha'     => date('d/m/Y'),
         ]);
 
@@ -194,7 +203,7 @@ class Documentos
             return null;
         }
 
-        return self::componer($html, 'la lista de precios');
+        return self::componer($html, 'la lista de precios', self::ORIENTACION, self::PAPEL_LISTA);
     }
 
     /** PDF de la lista de precios como cadena de bytes. */
@@ -316,7 +325,7 @@ class Documentos
             $opciones->set('isRemoteEnabled', false);   // nunca sale a Internet
             $opciones->set('isHtml5ParserEnabled', true);
             $opciones->set('defaultFont', 'DejaVu Sans');
-            $opciones->set('chroot', dirname(__DIR__, 2) . '/public');
+            $opciones->set('chroot', dirname(__DIR__) . '/public');
 
             $dompdf = new \Dompdf\Dompdf($opciones);
             $dompdf->loadHtml($html, 'UTF-8');
@@ -846,7 +855,7 @@ class Documentos
             $opciones->set('isRemoteEnabled', false);
             $opciones->set('isHtml5ParserEnabled', true);
             $opciones->set('defaultFont', 'DejaVu Sans');
-            $opciones->set('chroot', dirname(__DIR__, 2) . '/public');
+            $opciones->set('chroot', dirname(__DIR__) . '/public');
 
             $dompdf = new \Dompdf\Dompdf($opciones);
             $dompdf->loadHtml($html, 'UTF-8');

@@ -2258,3 +2258,18 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 - `pruebas/probar_ronda2.mjs` se actualizó: valida tabloide vertical, ausencia de costo/IVA/precio, imágenes de alta resolución, lista de precios con IVA y la nueva ruta histórica. Resultado local: **86 correctas · 0 fallos**.
 - `includes/manual.php` y `MANUAL_USUARIO.md` documentan las dos exportaciones y el histórico de ventas.
 - **Sin migraciones de base de datos.**
+
+### Catálogo y listas 2026: rediseño editorial con Stitch
+
+- **Referencia visual:** se generaron cuatro pantallas en Google Stitch (proyecto «Acero 360 · Catálogo y listas 2026», `projects/12070365707806978113`) y las capturas quedaron en la carpeta local `design/catalogo-2026/` (ignorada por git). El PDF final se maquetó aparte con tablas compatibles con dompdf.
+- **Dirección de arte:** carbón `#0f1114`, naranja `#f37736`, azul acero `#124d84`, Barlow Condensed para titulares e Inter para texto. Cabecera oscura, cuerpo claro, placas de foto, numeración y tarjetas editoriales.
+- **Catálogo (`templates/pdfCatalogo.php`):** ahora es **una sola hoja tabloide por negocio** (sin portada aparte) con todos los productos activos. La retícula se adapta: 4 columnas para 10+ productos, 3 para 7–9, 2 para 4–6 y fichas horizontales para 1–3. Los huecos se completan con tarjetas de portal, WhatsApp y calidad. Al pie va el portal del negocio y «Solicita tu acceso».
+- **Lista de precios (`templates/pdfListaPrecios.php`):** pasa de carta a **tabloide vertical** y consta de dos hojas. La primera muestra todos los productos con foto, código, categoría, unidad y precio de lista + IVA; la segunda es una hoja oscura con la URL del portal, QR, tres pasos y la solicitud de acceso por WhatsApp.
+- **Portales:** `clases/Portales.php` centraliza las URL y los textos. Soluciones en Acero invita a **hacer pedidos** en `https://solucionesenacero.iguzman.com.mx/`; Canastillas de la Baja invita a **consultar pedidos** en `https://www.canastillasdelabaja.com/` y aclara que ahí no se realizan pedidos. Ambos incluyen «Solicita tu acceso».
+- **QR sin Internet:** `scripts/generar_qr_portales.mjs` usa el generador que ya vive en `public/vendor/herramientas/qrcode.min.js` y escribe `public/image/qr-soluciones.svg` y `qr-canastillas.svg`. El PDF los incrusta en base64.
+- **Tipografías:** se agregaron Barlow Condensed e Inter en `public/fonts/` con sus licencias OFL. Se corrigió el `chroot` de dompdf en `Documentos::componer()` y `renderizarActa()` para que las fuentes se encuentren y se incrusten.
+- **Datos:** `Productos::paraPdf()` ahora devuelve también la categoría. Tanto el catálogo como la lista excluyen categorías con «prueba» en el nombre, igual que el catálogo público.
+- **Pruebas:** `pruebas/probar_ronda2.mjs` valida tabloide, una página por negocio, dos páginas por lista, las URL de ambos portales, la solicitud de acceso y la aclaración de Canastillas. Resultado local: **97 correctas · 0 fallos**.
+- **Documentación:** se actualizaron `MANUAL_USUARIO.md`, `cambios/documentacion.md`, `templates/modalListaPrecios.php`, `views/admin/productos/listaPrecios.php` y el comentario de `views/admin/productos/pdf.php`.
+- **Sin migraciones de base de datos.**
+- **Ajuste de impresión:** se retiró del catálogo la tarjeta «¿Necesitas otra medida?» (la fila se cierra con la tarjeta de calidad a dos columnas) y se aumentaron los códigos SKU en el catálogo y en la lista de precios para leerlos mejor a distancia.

@@ -88,9 +88,10 @@ Antes de cotizar necesitas a quién y qué ofrecer.
 
 ### Exportar catálogo y lista de precios
 
-1. Catálogo de productos → «Exportar catálogo de productos» genera un PDF tabloide vertical para distribuidores: una sección por negocio, con foto grande, código y nombre. No muestra costos, precios ni IVA.
-2. «Exportar lista de precios» abre una ventana para elegir el negocio. El PDF en carta trae imagen, código, nombre, precio de lista y el aviso de que los precios no incluyen IVA (16%).
-3. Ambas exportaciones incluyen solo productos activos; si un producto está asignado a varios negocios, aparece en el catálogo y en la lista de cada uno.
+1. Catálogo de productos → «Exportar catálogo de productos» genera un PDF tabloide vertical para distribuidores: **una hoja por negocio** con todos sus productos activos, foto grande, código, categoría y nombre. No muestra costos, precios ni IVA. La cabecera es oscura, el cuerpo claro y al pie va el portal de clientes.
+2. «Exportar lista de precios» abre una ventana para elegir el negocio. El PDF también es tabloide vertical y trae dos hojas: la lista con imagen, código, nombre, unidad, precio de lista y el aviso de que los precios no incluyen IVA (16%); y una hoja final con el portal del negocio, un QR y los pasos para **solicitar acceso** por WhatsApp.
+3. En Soluciones en Acero la hoja final invita a **hacer pedidos en línea** (`solucionesenacero.iguzman.com.mx`). En Canastillas de la Baja invita a **consultar los pedidos** (`www.canastillasdelabaja.com`) y aclara que en esa plataforma no se realizan pedidos.
+4. Ambas exportaciones incluyen solo productos activos; si un producto está asignado a varios negocios, aparece en el catálogo y en la lista de cada uno. Los productos de categorías de prueba no se imprimen.
 
 > **Consejos**
 > - Un producto inactivo no se puede cotizar ni vender, pero se conserva su historial.

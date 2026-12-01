@@ -250,8 +250,8 @@ try {
     comprobar('se identifica para distribuidores', planoMinus.includes('catálogo para distribuidores'));
     comprobar(
       'incluye todos los negocios activos',
-      empresasActivas.every((nombre) => plano.includes(nombre)),
-      empresasActivas.filter((nombre) => !plano.includes(nombre)).join(', ')
+      empresasActivas.every((nombre) => planoMinus.includes(nombre.toLowerCase())),
+      empresasActivas.filter((nombre) => !planoMinus.includes(nombre.toLowerCase())).join(', ')
     );
 
     const skusEnPdf = skus.filter((sku) => plano.includes(sku)).length;
@@ -276,18 +276,22 @@ try {
     );
 
     comprobar(
-      'el catálogo ocupa varias páginas tabloide',
-      catalogo.paginas >= 2 && catalogo.paginas <= 6,
-      `${catalogo.paginas} páginas`
+      'el catálogo dedica una página tabloide a cada negocio',
+      catalogo.paginas === empresasActivas.length,
+      `${catalogo.paginas} páginas para ${empresasActivas.length} negocios`
     );
   }
 
   /* ------------------------------------------------ 1b. Lista de precios */
   console.log('\n1b. Lista de precios por negocio');
-  const empresaLista = sql(
-    "SELECT CONCAT(id, '|', nombre) FROM empresas WHERE activa = 1 ORDER BY id LIMIT 1"
-  );
-  const [idEmpresaLista, nombreEmpresaLista] = empresaLista.split('|');
+  const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const portales = sql(
+    "SELECT CONCAT(id, '|', nombre) FROM empresas WHERE activa = 1 AND nombre IN ('Soluciones en Acero', 'Canastillas de la Baja') ORDER BY id"
+  ).split('\n').filter(Boolean).map((linea) => linea.split('|'));
+  const portalSoluciones = portales.find(([, nombre]) => nombre === 'Soluciones en Acero');
+  const portalCanastillas = portales.find(([, nombre]) => nombre === 'Canastillas de la Baja');
+  const [idEmpresaLista, nombreEmpresaLista] = portalSoluciones || portales[0] || ['1', 'Soluciones en Acero'];
+
   const lista = await descargarPdf(
     page,
     `/admin/productos/lista-precios?empresa=${idEmpresaLista}`
@@ -296,14 +300,51 @@ try {
 
   if (lista.ok) {
     const planoLista = lista.texto.replace(/\s+/g, ' ');
-    comprobar('página carta vertical (612 × 792 pt)',
-      Math.round(lista.ancho) === 612 && Math.round(lista.alto) === 792,
+    const planoNormal = normalizar(planoLista);
+    comprobar('página tabloide vertical (792 × 1224 pt)',
+      Math.round(lista.ancho) === 792 && Math.round(lista.alto) === 1224,
       `${lista.ancho} × ${lista.alto} pt`);
-    comprobar('incluye el negocio elegido', planoLista.includes(nombreEmpresaLista));
+    comprobar('la lista incluye su hoja de precios y su hoja de portal',
+      lista.paginas === 2,
+      `${lista.paginas} páginas`);
+    comprobar('incluye el negocio elegido', planoNormal.includes(normalizar(nombreEmpresaLista)));
     comprobar('incluye la leyenda de IVA', /\bIVA\b/.test(planoLista));
     comprobar('incluye precios', /\$\d/.test(planoLista));
     comprobar('incluye código y nombre de productos', skus.some((sku) => planoLista.includes(sku)));
-    comprobar('cabe en una o varias páginas', lista.paginas >= 1, `${lista.paginas} páginas`);
+    comprobar('incluye la llamada a hacer pedidos en línea',
+      planoNormal.includes('haz tus pedidos en linea'));
+    comprobar('incluye la URL del portal de Soluciones',
+      planoNormal.includes('solucionesenacero.iguzman.com.mx'));
+    comprobar('incluye la solicitud de acceso', planoNormal.includes('solicita tu acceso'));
+  }
+
+  if (portalCanastillas) {
+    const [idCanastillas, nombreCanastillas] = portalCanastillas;
+    const listaCanastillas = await descargarPdf(
+      page,
+      `/admin/productos/lista-precios?empresa=${idCanastillas}`
+    );
+    comprobar('la lista de Canastillas responde como PDF', listaCanastillas.ok,
+      `status=${listaCanastillas.status} tipo=${listaCanastillas.tipo}`);
+
+    if (listaCanastillas.ok) {
+      const planoCanastillas = normalizar(listaCanastillas.texto.replace(/\s+/g, ' '));
+      comprobar('Canastillas usa tabloide vertical',
+        Math.round(listaCanastillas.ancho) === 792 && Math.round(listaCanastillas.alto) === 1224,
+        `${listaCanastillas.ancho} × ${listaCanastillas.alto} pt`);
+      comprobar('Canastillas incluye su lista y su hoja de portal',
+        listaCanastillas.paginas === 2,
+        `${listaCanastillas.paginas} páginas`);
+      comprobar('incluye el negocio de Canastillas', planoCanastillas.includes(normalizar(nombreCanastillas)));
+      comprobar('incluye la consulta de pedidos en línea',
+        planoCanastillas.includes('ve tus pedidos en linea'));
+      comprobar('incluye la URL del portal de Canastillas',
+        planoCanastillas.includes('www.canastillasdelabaja.com'));
+      comprobar('aclara que en Canastillas no se realizan pedidos',
+        planoCanastillas.includes('no se realizan pedidos'));
+      comprobar('incluye la solicitud de acceso de Canastillas',
+        planoCanastillas.includes('solicita tu acceso'));
+    }
   }
 
   const respaldoLista = await page.request.get(`${BASE}/admin/productos/lista-precios`);

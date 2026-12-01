@@ -179,3 +179,25 @@ SECCION AÑADIDA — Proyectos de entrega (2026-11-27)
 - Pantallas: listado, alta/edición, detalle, vinculación de ventas, pestaña
   «Proyectos» de la ficha del cliente y PDF del estado del proyecto.
 - Acero Entregas muestra el proyecto en pendientes y detalle.
+
+SECCION AÑADIDA — Catálogo y listas 2026 (2026-12-01)
+
+- Catálogo para distribuidores: **una hoja tabloide vertical (11 × 17 in) por
+  negocio**, sin portada aparte. Muestra todos los productos activos con foto,
+  código, categoría y nombre; no lleva costos, precios ni IVA. La retícula se
+  adapta al número de productos y los huecos se completan con tarjetas de
+  portal, WhatsApp y calidad.
+- Lista de precios: **tabloide vertical de dos hojas**. La primera lleva todos
+  los productos y precios de lista + IVA; la segunda es la hoja del portal de
+  clientes, con URL, QR, pasos y solicitud de acceso por WhatsApp.
+- Portales: Soluciones en Acero permite hacer pedidos en
+  `https://solucionesenacero.iguzman.com.mx/`; Canastillas de la Baja permite
+  consultar pedidos en `https://www.canastillasdelabaja.com/` y aclara que ahí
+  no se realizan pedidos. La configuración vive en `clases/Portales.php`.
+- Dirección de arte tomada del sitio de Soluciones en Acero: carbón
+  `#0f1114`, naranja `#f37736`, azul acero `#124d84`, Barlow Condensed e
+  Inter incrustadas desde `public/fonts/`.
+- Referencias generadas con Google Stitch en `design/catalogo-2026/` (carpeta
+  local ignorada por git). El PDF final se maqueta con tablas compatibles con
+  dompdf; no se usa el HTML de Stitch directamente.
+- Las categorías con «prueba» en el nombre se excluyen de catálogo y listas.

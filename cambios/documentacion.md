@@ -423,6 +423,8 @@ precio_unitario = precios_cliente (cliente + producto)  si existe
 `cotizaciones.aplica_iva = 1` → `iva = base × 16 %`; `total = base + iva −
 descuentos`. El catálogo visual para distribuidores **no** lleva precios ni
 leyenda de IVA; la lista de precios por negocio sí muestra el aviso de IVA.
+Los documentos de catálogo y precios excluyen las categorías cuyo nombre
+contiene «prueba»: son datos internos y no deben llegar a la imprenta.
 
 ### 10.4 Folio
 `FOL-<año>-<NNNN>` (`FOL-2026-0001`), correlativo por año, se asigna al crear
@@ -453,8 +455,8 @@ balance agrupa por `numero_pedido`.
 | Plantilla | Ruta | Qué exporta |
 |---|---|---|
 | `pdfCotizaciones.php` | `/admin/cotizaciones/pdf?id=` | Cotización con logo, renglones, totales, total en letras. |
-| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo visual para distribuidores en tabloide vertical: Imagen · Código · Nombre, sin precios ni IVA. |
-| `pdfListaPrecios.php` | `/admin/productos/lista-precios?id=` | Lista de precios por negocio: Imagen · Código · Nombre · Precio de lista + IVA. |
+| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo visual para distribuidores en tabloide vertical: una hoja por negocio con todos sus productos (imagen · código · categoría · nombre), sin precios ni IVA. |
+| `pdfListaPrecios.php` | `/admin/productos/lista-precios?id=` | Lista de precios por negocio en tabloide vertical: hoja 1 con productos y precios de lista + IVA; hoja 2 con URL, QR y solicitud de acceso al portal. |
 | `pdfInventario.php` | `/admin/inventario/pdf` | Cierre de inventario. |
 | `pdfProveedores.php` | `/admin/proveedores/pdf` | Entradas de proveedores con leyenda de IVA. |
 
