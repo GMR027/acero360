@@ -135,7 +135,7 @@ final class Portales
             return '';
         }
 
-        $ruta = dirname(__DIR__) . '/public/image/' . $portal['qr'];
+        $ruta = dirname(__DIR__) . '/public/qr/' . $portal['qr'];
 
         return is_file($ruta) ? $ruta : '';
     }

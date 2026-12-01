@@ -1,7 +1,7 @@
 /**
  * generar_qr_portales.mjs — genera los QR de las hojas de portal.
  *
- * Los PDF no salen a Internet: el QR se guarda como SVG en public/image y se
+ * Los PDF no salen a Internet: el QR se guarda como SVG en public/qr y se
  * incrusta en base64 desde la plantilla. Este script sólo se ejecuta cuando
  * cambia alguna URL de `clases/Portales.php`:
  *
@@ -21,11 +21,11 @@ const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const portales = [
   {
     url: 'https://solucionesenacero.iguzman.com.mx/',
-    archivo: 'public/image/qr-soluciones.svg',
+    archivo: 'public/qr/qr-soluciones.svg',
   },
   {
     url: 'https://www.canastillasdelabaja.com/',
-    archivo: 'public/image/qr-canastillas.svg',
+    archivo: 'public/qr/qr-canastillas.svg',
   },
 ];
 
