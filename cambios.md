@@ -2273,3 +2273,10 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 - **Documentación:** se actualizaron `MANUAL_USUARIO.md`, `cambios/documentacion.md`, `templates/modalListaPrecios.php`, `views/admin/productos/listaPrecios.php` y el comentario de `views/admin/productos/pdf.php`.
 - **Sin migraciones de base de datos.**
 - **Ajuste de impresión:** se retiró del catálogo la tarjeta «¿Necesitas otra medida?» (la fila se cierra con la tarjeta de calidad a dos columnas) y se aumentaron los códigos SKU en el catálogo y en la lista de precios para leerlos mejor a distancia.
+
+### Despliegue del 1 de diciembre de 2026
+
+- **Git:** commit `9677aba` en `main` (incluye el rediseño, los portales, los QR y el ajuste de códigos/tarjeta).
+- **Imagen:** `gmr27/cotizaciones:71`; revisión de Helm **75**; pod `cotizaciones-6cfd896478-42rkl`.
+- **Migraciones:** el initContainer `migrar-base` terminó con «Migraciones al día» (61 aplicadas). No se importó ningún dato ni se tocó la base existente.
+- **Verificación:** https://cotizaciones.iguzman.com.mx responde 200; los PDF de catálogo y listas se generan en el pod con fuentes Barlow/Inter incrustadas y QR vectorial.
