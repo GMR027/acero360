@@ -105,25 +105,25 @@ $tarjetaCta = static function (array $cta): string {
             font-family: 'Barlow Condensed';
             font-style: normal;
             font-weight: 600;
-            src: url('fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
+            src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Barlow Condensed';
             font-style: normal;
             font-weight: 700;
-            src: url('fonts/BarlowCondensed-Bold.ttf') format('truetype');
+            src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Inter';
             font-style: normal;
             font-weight: 400;
-            src: url('fonts/Inter-Regular.ttf') format('truetype');
+            src: url('/fonts/Inter-Regular.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Inter';
             font-style: normal;
             font-weight: 600;
-            src: url('fonts/Inter-SemiBold.ttf') format('truetype');
+            src: url('/fonts/Inter-SemiBold.ttf') format('truetype');
         }
 
         @page { margin: 0; }
@@ -490,10 +490,16 @@ $tarjetaCta = static function (array $cta): string {
             border-color: #124d84;
         }
         table.cta--claro {
-            background-color: #ffffff;
+            background-color: #e9edf2;
             border-color: #d9dee5;
             border-top: 5px solid #f37736;
         }
+        table.cta--claro td {
+            padding: 0.24in 0.18in;
+            text-align: center;
+        }
+        table.cta--claro .cta__titulo { font-size: 18pt; }
+        table.cta--claro .cta__texto { max-width: 4.2in; margin-left: auto; margin-right: auto; }
         table.cta td { padding: 0.15in; vertical-align: middle; }
         .cta__etiqueta {
             font-family: 'Barlow Condensed', Helvetica, sans-serif;

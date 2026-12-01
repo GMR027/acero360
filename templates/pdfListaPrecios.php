@@ -160,25 +160,25 @@ $filaProducto = static function (array $producto, string $claseFila = '') use ($
             font-family: 'Barlow Condensed';
             font-style: normal;
             font-weight: 600;
-            src: url('fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
+            src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Barlow Condensed';
             font-style: normal;
             font-weight: 700;
-            src: url('fonts/BarlowCondensed-Bold.ttf') format('truetype');
+            src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Inter';
             font-style: normal;
             font-weight: 400;
-            src: url('fonts/Inter-Regular.ttf') format('truetype');
+            src: url('/fonts/Inter-Regular.ttf') format('truetype');
         }
         @font-face {
             font-family: 'Inter';
             font-style: normal;
             font-weight: 600;
-            src: url('fonts/Inter-SemiBold.ttf') format('truetype');
+            src: url('/fonts/Inter-SemiBold.ttf') format('truetype');
         }
 
         @page { margin: 0; }
