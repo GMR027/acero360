@@ -183,10 +183,10 @@ SECCION AÑADIDA — Proyectos de entrega (2026-11-27)
 SECCION AÑADIDA — Catálogo y listas 2026 (2026-12-01)
 
 - Catálogo para distribuidores: **una hoja tabloide vertical (11 × 17 in) por
-  negocio**, sin portada aparte. Muestra todos los productos activos con foto,
-  código, categoría y nombre; no lleva costos, precios ni IVA. La retícula se
-  adapta al número de productos y los huecos se completan con tarjetas de
-  portal, WhatsApp y calidad.
+  negocio**, sin portada aparte. Muestra los productos activos que ya tienen
+  imagen (diseño/foto lista) con foto, código, categoría y nombre; no lleva
+  costos, precios, IVA ni solicitud de acceso al portal. La retícula se adapta
+  al número de productos y los huecos se completan con la tarjeta de calidad.
 - Lista de precios: **tabloide vertical de dos hojas**. La primera lleva todos
   los productos y precios de lista + IVA; la segunda es la hoja del portal de
   clientes, con URL, QR, pasos y solicitud de acceso por WhatsApp.

@@ -439,10 +439,11 @@ class Productos
      * "Exportar catálogo de productos" para distribuidores.
      *
      * El catálogo es una pieza de exhibición: NO lleva precios, costos ni
-     * leyenda de IVA. Solo incluye productos ACTIVOS y los agrupa por los
-     * negocios a los que están asignados en `producto_empresa`, de modo que
-     * un producto compartido aparece en el catálogo de cada negocio. Las
-     * categorías con «prueba» en el nombre se excluyen: son datos internos.
+     * leyenda de IVA. Solo incluye productos ACTIVOS que ya tienen imagen
+     * (diseño/foto lista) y los agrupa por los negocios a los que están
+     * asignados en `producto_empresa`, de modo que un producto compartido
+     * aparece en el catálogo de cada negocio. Las categorías con «prueba» en
+     * el nombre se excluyen: son datos internos.
      *
      * @return array<int, array{
      *   id: int, nombre: string, logo: string, rfc: string, telefono: string,
@@ -463,6 +464,7 @@ class Productos
                JOIN producto_empresa pe ON pe.producto_id = p.id
                JOIN empresas e ON e.id = pe.empresa_id
               WHERE e.activa = 1 AND p.activo = 1
+                AND p.imagen IS NOT NULL AND TRIM(p.imagen) <> \'\'
                 AND (p.categoria IS NULL OR LOWER(p.categoria) NOT LIKE \'%prueba%\')
               ORDER BY ' . self::ordenPorCodigo()
         );

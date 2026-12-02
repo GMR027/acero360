@@ -122,7 +122,8 @@ class Documentos
 
     /**
      * HTML completo del catálogo visual: una sección por negocio con la foto,
-     * el código y el nombre de cada producto activo. Sin precios ni IVA.
+     * el código y el nombre de cada producto activo que ya tiene imagen.
+     * Sin precios ni IVA.
      */
     public static function htmlCatalogo(): string
     {

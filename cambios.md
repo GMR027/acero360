@@ -2280,3 +2280,10 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 - **Imagen:** `gmr27/cotizaciones:71`; revisión de Helm **75**; pod `cotizaciones-6cfd896478-42rkl`.
 - **Migraciones:** el initContainer `migrar-base` terminó con «Migraciones al día» (61 aplicadas). No se importó ningún dato ni se tocó la base existente.
 - **Verificación:** https://cotizaciones.iguzman.com.mx responde 200; los PDF de catálogo y listas se generan en el pod con fuentes Barlow/Inter incrustadas y QR vectorial.
+
+### Ajuste del catálogo para distribuidores (2026-12-02)
+
+- **Solo productos con diseño/foto lista:** `Productos::paraPdf()` ahora filtra `p.imagen IS NOT NULL AND TRIM(p.imagen) <> ''`. Los productos sin imagen ya no aparecen en el PDF ni cuentan en el número de la cabecera; si un negocio se queda sin productos con imagen, no se imprime su hoja. El estado vacío avisa «Todavía no hay productos activos con imagen para el catálogo».
+- **Sin «Solicita tu acceso»:** se retiró del catálogo la tarjeta de portal con ese título, la banda azul de los catálogos de 1–3 productos y la línea del pie «Solicita tu acceso por WhatsApp». La banda de cierre ahora usa la tarjeta de calidad («Hecho en La Paz»), y el pie conserva únicamente el nombre del portal y su URL.
+- **Documentación y pruebas:** se actualizaron `OPENCODE.md`, `MANUAL_USUARIO.md`, `includes/manual.php`, `cambios/documentacion.md` y los comentarios de `Documentos::htmlCatalogo()` y `views/admin/productos/pdf.php`. `pruebas/probar_ronda2.mjs` verifica que el catálogo no mencione la solicitud de acceso y que omita los productos sin imagen.
+- **Sin migraciones de base de datos.**

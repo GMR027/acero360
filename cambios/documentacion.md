@@ -455,7 +455,7 @@ balance agrupa por `numero_pedido`.
 | Plantilla | Ruta | Qué exporta |
 |---|---|---|
 | `pdfCotizaciones.php` | `/admin/cotizaciones/pdf?id=` | Cotización con logo, renglones, totales, total en letras. |
-| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo visual para distribuidores en tabloide vertical: una hoja por negocio con todos sus productos (imagen · código · categoría · nombre), sin precios ni IVA. |
+| `pdfCatalogo.php` | `/admin/productos/pdf` | Catálogo visual para distribuidores en tabloide vertical: una hoja por negocio con los productos activos que ya tienen imagen (imagen · código · categoría · nombre), sin precios, IVA ni solicitud de acceso. |
 | `pdfListaPrecios.php` | `/admin/productos/lista-precios?id=` | Lista de precios por negocio en tabloide vertical: hoja 1 con productos y precios de lista + IVA; hoja 2 con URL, QR y solicitud de acceso al portal. |
 | `pdfInventario.php` | `/admin/inventario/pdf` | Cierre de inventario. |
 | `pdfProveedores.php` | `/admin/proveedores/pdf` | Entradas de proveedores con leyenda de IVA. |

@@ -4,13 +4,13 @@
  *
  * Una hoja tabloide vertical (11 × 17 in) por negocio. La portada y la
  * cuadrícula viven en la misma página: el encabezado oscuro presenta al
- * negocio y el cuerpo claro muestra todos sus productos activos.
+ * negocio y el cuerpo claro muestra sus productos activos que ya tienen
+ * imagen (diseño/foto lista).
  *
  * La pieza está pensada para imprenta: foto grande, código, categoría y
  * nombre. No lleva costo, precio ni IVA. La retícula se adapta al número de
  * productos: 4 columnas para 10+, 3 para 7–9, 2 para 4–6 y fichas horizontales
- * para 1–3; los espacios libres se completan con tarjetas del portal y de
- * calidad.
+ * para 1–3; los espacios libres se completan con la tarjeta de calidad.
  *
  * dompdf sólo entiende un subconjunto de CSS: se maqueta con tablas, colores
  * sólidos y fuentes incrustadas. Las imágenes se insertan en base64 para que
@@ -640,19 +640,9 @@ foreach ($secciones as $indiceSeccion => $seccion) :
         ];
     }
 
-    // Completa la última fila con tarjetas editoriales.
+    // Completa la última fila con la tarjeta de calidad.
     $faltan = $columnas === 1 ? 0 : (int) (ceil(count($items) / $columnas) * $columnas) - count($items);
     $ctas = [];
-    if ($portal !== null) {
-        $ctas[] = [
-            'tipo'    => 'cta',
-            'clase'   => 'cta--azul',
-            'etiqueta'=> 'Portal de clientes',
-            'titulo'  => 'Solicita tu acceso',
-            'texto'   => 'Consulta existencias y el estado de tus pedidos en línea.',
-            'dato'    => (string) $portal['url_visible'],
-        ];
-    }
     $ctas[] = [
         'tipo'    => 'cta',
         'clase'   => 'cta--claro',
@@ -806,20 +796,12 @@ foreach ($secciones as $indiceSeccion => $seccion) :
                 <table class="cta-banda">
                     <tr>
                         <td class="cta-banda__portal">
-                            <div class="cta-banda__etiqueta">
-                                <?= $portal !== null ? 'Portal de clientes' : 'Catálogo de productos' ?>
-                            </div>
-                            <div class="cta-banda__titulo">
-                                <?= $portal !== null ? 'Solicita tu acceso' : 'Productos para tu obra' ?>
-                            </div>
+                            <div class="cta-banda__etiqueta">Hecho en La Paz</div>
+                            <div class="cta-banda__titulo">Calidad que sostiene tu obra</div>
                             <div class="cta-banda__texto">
-                                <?= $portal !== null
-                                    ? 'Consulta existencias y el estado de tus pedidos en línea.'
-                                    : 'Consulta el catálogo completo con tu asesor.' ?>
+                                Fabricamos con medidas listas para instalar y acabado con primer anticorrosivo.
                             </div>
-                            <?php if ($portal !== null) : ?>
-                                <div class="cta-banda__dato"><?= escaparValores((string) $portal['url_visible']) ?></div>
-                            <?php endif; ?>
+                            <div class="cta-banda__dato">Desde 2016</div>
                         </td>
                     </tr>
                 </table>
@@ -836,7 +818,6 @@ foreach ($secciones as $indiceSeccion => $seccion) :
                     <?php if ($portal !== null) : ?>
                         <div class="pie__portal">Portal de clientes</div>
                         <div class="pie__url"><?= escaparValores((string) $portal['url_visible']) ?></div>
-                        <div class="pie__acceso">Solicita tu acceso por WhatsApp</div>
                     <?php else : ?>
                         <div class="pie__portal">Catálogo de productos</div>
                         <div class="pie__acceso">Exportado el <?= escaparValores($fecha) ?></div>
@@ -863,7 +844,7 @@ endforeach;
                 <td>
                     <div class="cabecera__etiqueta">Catálogo para distribuidores</div>
                     <h1 class="cabecera__titulo">Catálogo de productos</h1>
-                    <div class="sin-productos">Todavía no hay productos activos asignados a los negocios.</div>
+                    <div class="sin-productos">Todavía no hay productos activos con imagen para el catálogo.</div>
                 </td>
             </tr>
         </table>

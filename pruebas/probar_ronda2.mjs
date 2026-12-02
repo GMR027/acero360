@@ -228,10 +228,17 @@ try {
   /* ------------------------------------------------------------ 1. Catálogo */
   console.log('\n1. Catálogo visual para distribuidores: tabloide, sin precios');
   const empresasActivas = sql(
-    'SELECT nombre FROM empresas WHERE activa = 1 ORDER BY nombre'
+    `SELECT DISTINCT e.nombre
+       FROM empresas e
+       JOIN producto_empresa pe ON pe.empresa_id = e.id
+       JOIN productos p ON p.id = pe.producto_id
+      WHERE e.activa = 1 AND p.activo = 1
+        AND p.imagen IS NOT NULL AND TRIM(p.imagen) <> ''
+        AND (p.categoria IS NULL OR LOWER(p.categoria) NOT LIKE '%prueba%')
+      ORDER BY e.nombre`
   ).split('\n').filter(Boolean);
   const skus = sql(
-    "SELECT IFNULL(NULLIF(sku, ''), '§') FROM productos WHERE activo = 1 ORDER BY id"
+    "SELECT IFNULL(NULLIF(sku, ''), '§') FROM productos WHERE activo = 1 AND imagen IS NOT NULL AND TRIM(imagen) <> '' ORDER BY id"
   ).split('\n').filter((s) => s && s !== '§');
 
   const catalogo = await descargarPdf(page, '/admin/productos/pdf');
@@ -248,8 +255,19 @@ try {
     );
     comprobar('incluye el título del catálogo', planoMinus.includes('catálogo de productos'));
     comprobar('se identifica para distribuidores', planoMinus.includes('catálogo para distribuidores'));
+    comprobar('NO incluye la solicitud de acceso', !planoMinus.includes('solicita tu acceso'));
+
+    const nombresSinImagen = sql(
+      "SELECT nombre FROM productos WHERE activo = 1 AND (imagen IS NULL OR TRIM(imagen) = '') " +
+      "AND (categoria IS NULL OR LOWER(categoria) NOT LIKE '%prueba%')"
+    ).split('\n').filter(Boolean);
     comprobar(
-      'incluye todos los negocios activos',
+      'solo imprime productos con imagen (diseño listo)',
+      nombresSinImagen.every((nombre) => !planoMinus.includes(nombre.toLowerCase())),
+      nombresSinImagen.filter((nombre) => planoMinus.includes(nombre.toLowerCase())).join(', ')
+    );
+    comprobar(
+      'incluye todos los negocios activos con productos con imagen',
       empresasActivas.every((nombre) => planoMinus.includes(nombre.toLowerCase())),
       empresasActivas.filter((nombre) => !planoMinus.includes(nombre.toLowerCase())).join(', ')
     );
