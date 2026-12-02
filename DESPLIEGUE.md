@@ -274,21 +274,21 @@ DESPLIEGUE.md               este fichero
 
 | | |
 |---|---|
-| Fecha | 1 de diciembre de 2026 |
-| Tag | **71** (`gmr27/cotizaciones:71`) |
-| Revisión de Helm | 75 |
-| Pod de la app | `cotizaciones-6cfd896478-42rkl` |
-| MySQL | Mismo pod; 15 reinicios acumulados por `OOMKilled` (límite 512 Mi) |
-| Migraciones | «Migraciones al día» (61 aplicadas: hasta `061_proyectos_entrega.sql`); sin importar datos |
+| Fecha | 2 de diciembre de 2026 |
+| Tag | **72** (`gmr27/cotizaciones:72`) |
+| Revisión de Helm | 76 |
+| Pod de la app | `cotizaciones-7d774796c6-d4q47` |
+| MySQL | Mismo pod; 15 reinicios acumulados por `OOMKilled` (ninguno en este despliegue) |
+| Migraciones | Sin migraciones nuevas (61 aplicadas: hasta `061_proyectos_entrega.sql`); sin importar datos |
 | App de escritorio | **1.2.0** publicada (`cotizaciones-escritorio_1.2.0_amd64.deb`, 95 MB, SHA-256 `66820153…`) |
 | Acero 360 Android | **1.0.8** publicada (`acero360-android_1.0.8.apk`, 6.0 MB, SHA-256 `e53e30f9…`) |
 | Acero Entregas | **1.2.0** publicada (`acero360-entregas_1.2.0.apk`, 9.2 MB, SHA-256 `ddf722b2…`) |
 | URL | https://cotizaciones.iguzman.com.mx |
 
-> El pod de MySQL reinició durante/después del despliegue por `OOMKilled` con
-> el límite actual de 512 Mi. La app volvió a quedar en 200 y la migración 061
-> se aplicó correctamente, pero conviene subir el límite de memoria de MySQL
-> en `helm/cotizaciones/values.yaml` en una ventana de mantenimiento.
+> MySQL acumula 15 reinicios por `OOMKilled` con el límite actual de 512 Mi,
+> pero **no reinició en el despliegue del tag 72**. Conviene subir el límite de
+> memoria de MySQL en `helm/cotizaciones/values.yaml` en una ventana de
+> mantenimiento.
 
 Comprobar el estado real en cualquier momento con los comandos de la
 **sección 6**.

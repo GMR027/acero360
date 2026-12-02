@@ -2287,3 +2287,10 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 - **Sin «Solicita tu acceso»:** se retiró del catálogo la tarjeta de portal con ese título, la banda azul de los catálogos de 1–3 productos y la línea del pie «Solicita tu acceso por WhatsApp». La banda de cierre ahora usa la tarjeta de calidad («Hecho en La Paz»), y el pie conserva únicamente el nombre del portal y su URL.
 - **Documentación y pruebas:** se actualizaron `OPENCODE.md`, `MANUAL_USUARIO.md`, `includes/manual.php`, `cambios/documentacion.md` y los comentarios de `Documentos::htmlCatalogo()` y `views/admin/productos/pdf.php`. `pruebas/probar_ronda2.mjs` verifica que el catálogo no mencione la solicitud de acceso y que omita los productos sin imagen.
 - **Sin migraciones de base de datos.**
+
+### Despliegue del 2 de diciembre de 2026
+
+- **Git:** commit `969a815` en `main` («Catálogo: solo productos con imagen y sin solicitud de acceso»).
+- **Imagen:** `gmr27/cotizaciones:72` (también `:latest`); revisión de Helm **76**; pod `cotizaciones-7d774796c6-d4q47`.
+- **Migraciones:** sin migraciones nuevas (61 aplicadas, hasta `061_proyectos_entrega.sql`); no se importaron datos.
+- **Verificación:** https://cotizaciones.iguzman.com.mx/login responde 200; el contenedor ya trae el filtro `TRIM(p.imagen)` y el catálogo sin «Solicita tu acceso»; MySQL no reinició en este despliegue.
