@@ -114,7 +114,7 @@ template('header', [
                         <th scope="col">Cliente</th>
                         <th scope="col">Productos (cantidad solicitada)</th>
                         <th scope="col" class="tabla--numerica">Importe sin IVA</th>
-                        <th scope="col" class="tabla--numerica">Importe con IVA</th>
+                        <th scope="col" class="tabla--numerica">Total</th>
                         <th scope="col" class="tabla--centro">Existencias</th>
                         <th scope="col" class="tabla--numerica">Acciones</th>
                     </tr>
@@ -135,6 +135,7 @@ template('header', [
                                     <?= date('d/m/Y', strtotime((string) $pedido->fecha)) ?>
                                     <?= $empresaId === 0 ? ' · ' . escaparValores($pedido->empresa_nombre) : '' ?>
                                     <?= $pedido->origen === 'portal' ? ' · Portal' : '' ?>
+                                    <?= (int) $pedido->aplica_iva === 1 ? ' · Factura' : ' · Sin IVA' ?>
                                 </span>
                                 <span><span class="badge <?= $datosEstado['clase'] ?>"><?= $datosEstado['etiqueta'] ?></span></span>
                             </div>

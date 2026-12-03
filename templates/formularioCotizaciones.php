@@ -395,8 +395,11 @@ $estadoJson = $estadoJson === false ? '{"lineas":[],"descuento":0,"iva":true}' :
                 <label class="comprobacion" for="aplica_iva">
                     <input type="checkbox" id="aplica_iva" name="aplica_iva" value="1"
                            data-resumen-check <?= (int) $cotizacion->aplica_iva === 1 ? 'checked' : '' ?>>
-                    <span>Aplicar I.V.A. federal trasladado (16%)</span>
+                    <span><?= $esPedido ? 'El cliente solicitó factura (aplica I.V.A. 16 %)' : 'Aplicar I.V.A. federal trasladado (16%)' ?></span>
                 </label>
+                <?php if ($esPedido) : ?>
+                    <span class="cotizador-resumen__ayuda">Si no la solicitó, desmárcala: la venta será sin IVA.</span>
+                <?php endif; ?>
             </dt>
             <dd data-resumen="iva"><?= formatoMoneda(0) ?></dd>
         </div>

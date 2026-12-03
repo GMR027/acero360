@@ -182,7 +182,9 @@ Aquí se anotan los pedidos que hacen los clientes, separados por negocio, antes
 
 ### Anotar un pedido
 
-- Menú → «Pedidos» → «Crear pedido». Elige el negocio y el cliente (de tu directorio), carga los productos con la cantidad que pidió y guarda. Los precios salen de la lista o del precio especial del cliente.
+- Menú → «Pedidos» → «Crear pedido». Elige el negocio y el cliente (de tu directorio), carga los productos con la cantidad que pidió y guarda. Los precios salen de la lista o del precio especial del cliente; el descuento global de su ficha se precarga al elegirlo.
+- La casilla «El cliente solicitó factura (aplica I.V.A. 16 %)» controla el IVA: si está marcada, el pedido lleva IVA y se muestra el desglose; si no, la venta es sin IVA. Puedes cambiarla al editar un pedido pendiente.
+- Si el cliente pidió factura desde el portal y no tenía datos fiscales, el portal se los pidió y los guardó en su ficha. Puedes revisarlos o corregirlos en Clientes → Editar.
 
 ### Convertir un pedido
 

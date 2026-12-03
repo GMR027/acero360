@@ -3,11 +3,12 @@
 # scripts/crear_usuario_portal.sh — Usuario MySQL del portal de clientes.
 #
 # Los portales (Soluciones en Acero y Canastillas de la Baja) comparten esta base. Este usuario
-# sólo ve lo que el portal necesita: nada de costos, usuarios, datos fiscales
-# ni contabilidad. La existencia (stock) se lee sólo para validar que el
-# cliente no pida más de lo disponible; el portal nunca la muestra. Es
-# idempotente: se puede volver a ejecutar para rotar la contraseña o
-# reaplicar permisos.
+# sólo ve lo que el portal necesita: nada de costos, usuarios internos ni
+# contabilidad. Del cliente lee su descuento global y los datos fiscales del
+# receptor, y puede actualizar estos últimos cuando pide factura. La existencia
+# (stock) se lee sólo para validar que el cliente no pida más de lo disponible;
+# el portal nunca la muestra. Es idempotente: se puede volver a ejecutar para
+# rotar la contraseña o reaplicar permisos.
 #
 # Requiere las migraciones 052, 053 y 056 aplicadas (los permisos son por columna).
 #
@@ -48,9 +49,12 @@ CREATE USER IF NOT EXISTS '$USUARIO'@'%' IDENTIFIED BY '$CONTRASENA';
 ALTER USER '$USUARIO'@'%' IDENTIFIED BY '$CONTRASENA';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$USUARIO'@'%';
 
--- Inicio de sesión y cambio de contraseña del cliente
-GRANT SELECT (id, nombre, nombre_empresa, email, telefono, portal_contrasena, portal_actualizada_en),
-      UPDATE (portal_contrasena, portal_actualizada_en)
+-- Inicio de sesión, descuento, datos fiscales y cambio de contraseña del cliente
+GRANT SELECT (id, nombre, nombre_empresa, email, telefono, descuento_pct, rfc,
+              codigo_postal, regimen_fiscal, uso_cfdi,
+              portal_contrasena, portal_actualizada_en),
+      UPDATE (rfc, nombre_empresa, codigo_postal, regimen_fiscal, uso_cfdi,
+              portal_contrasena, portal_actualizada_en)
    ON \`$BASE\`.clientes TO '$USUARIO'@'%';
 
 -- Catálogo con precio de lista, existencia (sólo para validar el pedido) y catálogo público (053)

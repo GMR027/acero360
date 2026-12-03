@@ -15,6 +15,13 @@ $faltan   = \App\Pedidos::faltantes($detalles);
 $estado   = \App\Pedidos::datosEstado($pedido->estado);
 $abierto  = in_array($pedido->estado, ['pendiente', 'cotizado'], true);
 $sinIva   = round((float) $pedido->subtotal - (float) $pedido->descuento, 2);
+$hayDescuentoRenglones = false;
+foreach ($detalles as $detalle) {
+    if ((float) ($detalle['descuento_pct'] ?? 0) > 0) {
+        $hayDescuentoRenglones = true;
+        break;
+    }
+}
 
 template('header', [
     'titulo'     => 'Pedido ' . $pedido->folio,
@@ -48,6 +55,7 @@ template('header', [
                 </dd></div>
                 <div class="ficha__fila"><dt>Fecha</dt><dd><?= date('d/m/Y', strtotime((string) $pedido->fecha)) ?></dd></div>
                 <div class="ficha__fila"><dt>Origen</dt><dd><?= $pedido->origen === 'portal' ? 'Portal de clientes' : 'Capturado por ' . escaparValores($pedido->usuario_nombre ?: 'el administrador') ?></dd></div>
+                <div class="ficha__fila"><dt>Factura</dt><dd><?= (int) $pedido->aplica_iva === 1 ? 'Solicitada (con IVA)' : 'No solicitada (sin IVA)' ?></dd></div>
                 <?php if ($pedido->cotizacion_id) : ?>
                     <div class="ficha__fila"><dt>Cotización</dt><dd><a href="/admin/cotizaciones/detalle?id=<?= (int) $pedido->cotizacion_id ?>"><?= escaparValores($pedido->cotizacion_folio) ?></a></dd></div>
                 <?php endif; ?>
@@ -74,10 +82,12 @@ template('header', [
         <div class="tarjeta__cuerpo">
             <dl class="ficha">
                 <div class="ficha__fila"><dt>Subtotal</dt><dd class="cifra"><?= formatoMoneda($pedido->subtotal) ?></dd></div>
-                <div class="ficha__fila"><dt>Descuento</dt><dd class="cifra">-<?= formatoMoneda($pedido->descuento) ?></dd></div>
+                <?php if ((float) $pedido->descuento > 0) : ?>
+                    <div class="ficha__fila"><dt>Descuento<?= (float) $pedido->descuento_pct > 0 ? ' (' . number_format((float) $pedido->descuento_pct, 2) . ' %)' : '' ?></dt><dd class="cifra">-<?= formatoMoneda($pedido->descuento) ?></dd></div>
+                <?php endif; ?>
                 <div class="ficha__fila"><dt>Importe sin IVA</dt><dd class="cifra"><?= formatoMoneda($sinIva) ?></dd></div>
                 <div class="ficha__fila"><dt>IVA<?= (int) $pedido->aplica_iva === 1 ? ' (16%)' : ' (no aplica)' ?></dt><dd class="cifra"><?= formatoMoneda($pedido->iva) ?></dd></div>
-                <div class="ficha__fila"><dt>Importe con IVA</dt><dd class="cifra"><strong><?= formatoMoneda($pedido->total) ?></strong></dd></div>
+                <div class="ficha__fila"><dt><?= (int) $pedido->aplica_iva === 1 ? 'Importe con IVA' : 'Total' ?></dt><dd class="cifra"><strong><?= formatoMoneda($pedido->total) ?></strong></dd></div>
             </dl>
 
             <?php if ($abierto && $faltan !== []) : ?>
@@ -148,7 +158,7 @@ template('header', [
                     <th scope="col" class="tabla--numerica">Cantidad</th>
                     <th scope="col" class="tabla--numerica">Existencia</th>
                     <th scope="col" class="tabla--numerica">Precio</th>
-                    <th scope="col" class="tabla--numerica">Desc.</th>
+                    <?php if ($hayDescuentoRenglones) : ?><th scope="col" class="tabla--numerica">Desc.</th><?php endif; ?>
                     <th scope="col" class="tabla--numerica">Importe</th>
                 </tr>
             </thead>
@@ -160,7 +170,9 @@ template('header', [
                     <td class="tabla--numerica cifra"><?= (int) $d['cantidad'] ?> <?= escaparValores($d['producto_unidad']) ?></td>
                     <td class="tabla--numerica cifra"><span class="badge badge--sin-punto <?= $alcanza ? 'badge--aprobado' : 'badge--error' ?>"><?= (int) $d['producto_stock'] ?></span></td>
                     <td class="tabla--numerica cifra"><?= formatoMoneda($d['precio_unitario']) ?></td>
-                    <td class="tabla--numerica cifra"><?= (float) $d['descuento_pct'] > 0 ? number_format((float) $d['descuento_pct'], 1) . ' %' : '—' ?></td>
+                    <?php if ($hayDescuentoRenglones) : ?>
+                        <td class="tabla--numerica cifra"><?= (float) $d['descuento_pct'] > 0 ? number_format((float) $d['descuento_pct'], 1) . ' %' : '—' ?></td>
+                    <?php endif; ?>
                     <td class="tabla--numerica cifra"><?= formatoMoneda($d['subtotal']) ?></td>
                 </tr>
             <?php endforeach; ?>

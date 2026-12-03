@@ -460,10 +460,23 @@ $hayCondiciones = trim((string) $cotizacion->condiciones_envio) !== ''
         <td class="etiqueta">Base gravable</td>
         <td class="importe"><?= formatoMoneda($base) ?></td>
     </tr>
-    <tr>
-        <td class="etiqueta">I.V.A. federal trasladado (16%)</td>
-        <td class="importe"><?= formatoMoneda($cotizacion->iva) ?></td>
-    </tr>
+    <?php if ((int) ($cotizacion->aplica_iva ?? 1) === 1) : ?>
+        <tr>
+            <td class="etiqueta">I.V.A. federal trasladado (16%)</td>
+            <td class="importe"><?= formatoMoneda($cotizacion->iva) ?></td>
+        </tr>
+    <?php else : ?>
+        <tr>
+            <td class="etiqueta">I.V.A.</td>
+            <td class="importe">No aplica</td>
+        </tr>
+    <?php endif; ?>
+    <?php if ($esPedido) : ?>
+        <tr>
+            <td class="etiqueta">Factura</td>
+            <td class="importe"><?= (int) $cotizacion->aplica_iva === 1 ? 'Solicitada' : 'No solicitada (venta sin IVA)' ?></td>
+        </tr>
+    <?php endif; ?>
     <tr class="fila-total">
         <td class="etiqueta">Total neto autorizado</td>
         <td class="importe"><?= formatoMoneda($cotizacion->total) ?></td>
