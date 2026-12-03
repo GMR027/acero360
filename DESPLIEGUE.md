@@ -274,12 +274,12 @@ DESPLIEGUE.md               este fichero
 
 | | |
 |---|---|
-| Fecha | 2 de diciembre de 2026 |
-| Tag | **72** (`gmr27/cotizaciones:72`) |
-| Revisión de Helm | 76 |
-| Pod de la app | `cotizaciones-7d774796c6-d4q47` |
+| Fecha | 3 de diciembre de 2026 |
+| Tag | **73** (`gmr27/cotizaciones:73`) |
+| Revisión de Helm | 77 |
+| Pod de la app | `cotizaciones-b7d995c78-4jj45` |
 | MySQL | Mismo pod; 15 reinicios acumulados por `OOMKilled` (ninguno en este despliegue) |
-| Migraciones | Sin migraciones nuevas (61 aplicadas: hasta `061_proyectos_entrega.sql`); sin importar datos |
+| Migraciones | Sin migraciones nuevas (hasta `061_proyectos_entrega.sql`); `cotizaciones-db-init` confirmó que la base ya tenía datos y no importó nada |
 | App de escritorio | **1.2.0** publicada (`cotizaciones-escritorio_1.2.0_amd64.deb`, 95 MB, SHA-256 `66820153…`) |
 | Acero 360 Android | **1.0.8** publicada (`acero360-android_1.0.8.apk`, 6.0 MB, SHA-256 `e53e30f9…`) |
 | Acero Entregas | **1.2.0** publicada (`acero360-entregas_1.2.0.apk`, 9.2 MB, SHA-256 `ddf722b2…`) |
