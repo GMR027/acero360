@@ -275,9 +275,9 @@ DESPLIEGUE.md               este fichero
 | | |
 |---|---|
 | Fecha | 14 de diciembre de 2026 |
-| Tag | **74** (`gmr27/cotizaciones:74`) |
-| Revisión de Helm | 78 |
-| Pod de la app | `cotizaciones-75ccdd796-ksnvs` |
+| Tag | **75** (`gmr27/cotizaciones:75`) |
+| Revisión de Helm | 79 |
+| Pod de la app | `cotizaciones-5cb984c4b-c7ktm` |
 | MySQL | Mismo pod; 19 reinicios acumulados por `OOMKilled` (ninguno en este despliegue) |
 | Migraciones | Sin migraciones nuevas (hasta `061_proyectos_entrega.sql`); `cotizaciones-db-init` confirmó que la base ya tenía datos y no importó nada |
 | App de escritorio | **1.2.0** publicada (`cotizaciones-escritorio_1.2.0_amd64.deb`, 95 MB, SHA-256 `66820153…`) |
