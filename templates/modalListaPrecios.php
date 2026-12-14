@@ -16,7 +16,8 @@
         <p class="texto-base texto-secundario">
             Elige el negocio cuya lista de precios quieres exportar. Se incluyen
             todos sus productos activos con imagen, código, nombre y precio de
-            lista, más una hoja final con el acceso a su portal de clientes.
+            lista, una hoja con el acceso a su portal de clientes y una hoja de
+            notas comerciales y de entrega.
         </p>
 
         <label class="campo">

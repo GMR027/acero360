@@ -2,13 +2,17 @@
 /**
  * templates/pdfListaPrecios.php — Lista de precios de UN negocio.
  *
- * Documento en tabloide vertical (11 × 17 in) con dos hojas:
+ * Documento en tabloide vertical (11 × 17 in) con tres hojas (dos si el
+ * negocio no tiene portal configurado):
  *
  *   1. La lista: todos los productos activos con foto, código, categoría,
  *      nombre, unidad y precio de lista. Los importes NO incluyen IVA (16%).
  *   2. El portal: una hoja oscura con la dirección del portal del negocio,
  *      un QR y los pasos para solicitar acceso. Soluciones en Acero permite
  *      hacer pedidos; Canastillas de la Baja sólo consulta pedidos.
+ *   3. Condiciones comerciales y de entrega: precios + IVA, ventas de
+ *      contado, compra mínima por zona para distribuidores y pedidos de
+ *      registros o tapas metálicas con medidas fuera de catálogo.
  *
  * dompdf sólo entiende un subconjunto de CSS: se maqueta con tablas, colores
  * sólidos y fuentes incrustadas. Las imágenes y el QR se insertan en base64
@@ -116,6 +120,17 @@ if ($total >= 15) {
 }
 $hayPortal   = is_array($portal);
 $esPedidos   = $hayPortal && ($portal['modo'] ?? '') === 'pedidos';
+
+/** Condiciones comerciales impresas al final de la lista de precios. */
+$zonasDistribuidores = [
+    ['zona' => 'Taller Camino Real', 'minimo' => '10'],
+    ['zona' => 'Zona urbana de La Paz', 'minimo' => '15'],
+    ['zona' => 'Todos Santos, Pescadero, El Sargento y Los Barriles', 'minimo' => '25'],
+    ['zona' => 'Cabo San Lucas y San José del Cabo', 'minimo' => '50'],
+    ['zona' => 'Ciudad Constitución', 'minimo' => '100'],
+    ['zona' => 'Loreto', 'minimo' => '150'],
+];
+$paginaCondiciones = $hayPortal ? '03' : '02';
 
 /** Pinta una fila de producto. */
 $filaProducto = static function (array $producto, string $claseFila = '') use ($miniaturaBase64): string {
@@ -799,6 +814,188 @@ $filaProducto = static function (array $producto, string $claseFila = '') use ($
             text-transform: uppercase;
             color: #f37736;
         }
+
+        /* Hoja de condiciones comerciales y de entrega. */
+        table.cond-banda {
+            width: 100%;
+            background-color: #eef1f5;
+            border-bottom: 1px solid #d9dee5;
+        }
+        table.cond-banda td { padding: 0.06in 0.28in; vertical-align: middle; }
+        .cond-banda__etiqueta {
+            width: 1.55in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 6.6pt;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #f37736;
+        }
+        .cond-banda__texto { font-size: 7pt; color: #3f464f; }
+        .condiciones-contenido { padding: 0.22in 0.28in 0; height: 13.55in; }
+
+        table.cond-doble { width: 100%; margin-bottom: 0.28in; }
+        td.cond-card {
+            width: 49%;
+            height: 2.45in;
+            vertical-align: top;
+            padding: 0;
+            background-color: #ffffff;
+            border: 1px solid #d9dee5;
+            border-top: 4px solid #f37736;
+        }
+        td.cond-card--pago { border-top-color: #124d84; }
+        td.cond-doble__hueco { width: 2%; padding: 0; border: 0; background-color: transparent; }
+        table.cond-card__rejilla { width: 100%; }
+        table.cond-card__rejilla td.cond-card__lado {
+            width: 0.95in;
+            padding: 0.27in 0.06in 0.27in 0.2in;
+            vertical-align: top;
+        }
+        table.cond-card__rejilla td.cond-card__cuerpo {
+            padding: 0.27in 0.22in 0.27in 0.08in;
+            vertical-align: top;
+        }
+        .cond-card__numero {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 46pt;
+            font-weight: 700;
+            line-height: 0.85;
+            color: #f37736;
+        }
+        .cond-card--pago .cond-card__numero { color: #124d84; }
+        .cond-card__etiqueta {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8pt;
+            font-weight: 600;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: #124d84;
+        }
+        .cond-card__titulo {
+            margin-top: 0.09in;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 22pt;
+            font-weight: 700;
+            line-height: 0.98;
+            text-transform: uppercase;
+            color: #15191e;
+        }
+        .cond-card__texto {
+            margin-top: 0.1in;
+            font-size: 11pt;
+            line-height: 1.45;
+            color: #3f464f;
+        }
+
+        table.cond-seccion {
+            width: 100%;
+            margin-top: 0.28in;
+            background-color: #ffffff;
+            border: 1px solid #d9dee5;
+        }
+        table.cond-seccion td.cond-seccion__numero {
+            width: 0.95in;
+            padding: 0.3in 0.08in 0.3in 0.22in;
+            vertical-align: top;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 46pt;
+            font-weight: 700;
+            line-height: 0.85;
+            color: #f37736;
+        }
+        table.cond-seccion td.cond-seccion__cuerpo {
+            padding: 0.3in 0.26in 0.32in 0.1in;
+            vertical-align: top;
+        }
+        .cond-seccion__titulo {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 22pt;
+            font-weight: 700;
+            line-height: 1;
+            text-transform: uppercase;
+            color: #15191e;
+        }
+        .cond-seccion__texto {
+            margin-top: 0.08in;
+            font-size: 11pt;
+            line-height: 1.45;
+            color: #3f464f;
+        }
+        table.cond-zonas {
+            width: 100%;
+            margin-top: 0.18in;
+            border: 1px solid #d9dee5;
+        }
+        table.cond-zonas th {
+            padding: 0.11in 0.16in;
+            background-color: #0f1114;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 8.5pt;
+            font-weight: 600;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            text-align: left;
+            color: #ffffff;
+        }
+        table.cond-zonas th.cond-zonas__min { text-align: right; color: #ffb27a; }
+        table.cond-zonas td {
+            padding: 0.15in 0.16in;
+            border-top: 1px solid #e6e9ee;
+            font-size: 12pt;
+            line-height: 1.25;
+            vertical-align: middle;
+            color: #1b1f24;
+        }
+        table.cond-zonas tr.cond-zonas__par td { background-color: #f7f8fa; }
+        table.cond-zonas td.cond-zonas__min {
+            width: 2.4in;
+            text-align: right;
+            white-space: nowrap;
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 16pt;
+            font-weight: 700;
+            color: #124d84;
+        }
+        .cond-zonas__unidad {
+            font-family: 'Inter', Helvetica, Arial, sans-serif;
+            font-size: 8.5pt;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #6b7480;
+        }
+
+        table.cond-seccion--especial {
+            background-color: #0f1114;
+            border-color: #0f1114;
+        }
+        table.cond-seccion--especial .cond-seccion__titulo { color: #ffffff; }
+        table.cond-seccion--especial .cond-seccion__texto { color: #c9d0d8; }
+        table.cond-datos { width: 100%; margin-top: 0.22in; }
+        td.cond-datos__celda { width: 33.333%; padding: 0 0.07in; vertical-align: top; }
+        td.cond-datos__celda--izq { padding-left: 0; }
+        td.cond-datos__celda--der { padding-right: 0; }
+        table.cond-dato {
+            width: 100%;
+            background-color: #15191e;
+            border: 1px solid #2c333b;
+        }
+        table.cond-dato td { padding: 0.2in 0.18in; vertical-align: top; }
+        .cond-dato__valor {
+            font-family: 'Barlow Condensed', Helvetica, sans-serif;
+            font-size: 21pt;
+            font-weight: 700;
+            line-height: 0.95;
+            text-transform: uppercase;
+            color: #ff9a3c;
+        }
+        .cond-dato__etiqueta {
+            margin-top: 0.06in;
+            font-size: 9pt;
+            line-height: 1.35;
+            color: #a2abb6;
+        }
     </style>
 </head>
 <body>
@@ -961,7 +1158,7 @@ if ($lineasTexto === '') {
 </div>
 
 <?php if ($hayPortal) : ?>
-    <div class="hoja hoja--ultima">
+    <div class="hoja">
         <table class="portal">
             <tr>
                 <td class="portal__pad">
@@ -1107,6 +1304,167 @@ if ($lineasTexto === '') {
         </table>
     </div>
 <?php endif; ?>
+
+<div class="hoja hoja--ultima">
+    <table class="barra-superior">
+        <tr>
+            <td class="barra-naranja"></td>
+            <td class="barra-azul"></td>
+        </tr>
+    </table>
+
+    <table class="cabecera">
+        <tr>
+            <td class="cabecera__logo">
+                <div class="logo-caja">
+                    <?php if ($logo !== '') : ?>
+                        <?= $logo ?>
+                    <?php else : ?>
+                        <strong style="font-size:13px;color:#0f1114"><?= escaparValores($negocio->nombre) ?></strong>
+                    <?php endif; ?>
+                </div>
+                <div class="cabecera__marca"><?= escaparValores($negocio->nombre) ?></div>
+            </td>
+            <td>
+                <div class="cabecera__etiqueta">Lista de precios · Condiciones</div>
+                <h1 class="cabecera__titulo">Notas comerciales</h1>
+                <div class="cabecera__negocio"><?= escaparValores($negocio->nombre) ?></div>
+                <?php if ($contacto) : ?>
+                    <div class="cabecera__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
+                <?php endif; ?>
+            </td>
+            <td class="cabecera__derecha">
+                <div class="cabecera__iva">16%</div>
+                <div class="cabecera__iva-label">IVA</div>
+                <div class="cabecera__fecha">Vigente al <?= escaparValores($fecha) ?></div>
+                <div class="cabecera__nota">Precios de lista en MXN<br>No incluyen IVA</div>
+            </td>
+        </tr>
+    </table>
+    <div class="linea-naranja"></div>
+
+    <table class="cond-banda">
+        <tr>
+            <td class="cond-banda__etiqueta">Condiciones</td>
+            <td class="cond-banda__texto">Comerciales y de entrega para distribuidores</td>
+        </tr>
+    </table>
+
+    <div class="condiciones-contenido">
+        <table class="cond-doble">
+            <tr>
+                <td class="cond-card">
+                    <table class="cond-card__rejilla">
+                        <tr>
+                            <td class="cond-card__lado"><div class="cond-card__numero">01</div></td>
+                            <td class="cond-card__cuerpo">
+                                <div class="cond-card__etiqueta">Precios e IVA</div>
+                                <div class="cond-card__titulo">Precios de lista + IVA 16%</div>
+                                <div class="cond-card__texto">Los precios de lista están expresados en pesos mexicanos (MXN) y no incluyen IVA. Al facturar se adicionará el 16% correspondiente.</div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td class="cond-doble__hueco"></td>
+                <td class="cond-card cond-card--pago">
+                    <table class="cond-card__rejilla">
+                        <tr>
+                            <td class="cond-card__lado"><div class="cond-card__numero">02</div></td>
+                            <td class="cond-card__cuerpo">
+                                <div class="cond-card__etiqueta">Forma de pago</div>
+                                <div class="cond-card__titulo">Ventas de contado</div>
+                                <div class="cond-card__texto">El pago de los pedidos se realiza de contado.</div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <table class="cond-seccion">
+            <tr>
+                <td class="cond-seccion__numero">03</td>
+                <td class="cond-seccion__cuerpo">
+                    <div class="cond-seccion__titulo">Compra mínima para distribuidores</div>
+                    <div class="cond-seccion__texto">La compra mínima se determina según la zona de entrega:</div>
+                    <table class="cond-zonas">
+                        <tr>
+                            <th>Zona de entrega</th>
+                            <th class="cond-zonas__min">Compra mínima</th>
+                        </tr>
+                        <?php foreach ($zonasDistribuidores as $indice => $zona) : ?>
+                            <tr<?= $indice % 2 === 1 ? ' class="cond-zonas__par"' : '' ?>>
+                                <td><?= escaparValores($zona['zona']) ?></td>
+                                <td class="cond-zonas__min">
+                                    <?= escaparValores($zona['minimo']) ?>
+                                    <span class="cond-zonas__unidad">piezas</span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <table class="cond-seccion cond-seccion--especial">
+            <tr>
+                <td class="cond-seccion__numero">04</td>
+                <td class="cond-seccion__cuerpo">
+                    <div class="cond-seccion__titulo">Registros y tapas metálicas fuera de catálogo</div>
+                    <div class="cond-seccion__texto">Para una medida diferente de registro y/o tapa metálica respecto al catálogo, se requerirá un pedido mínimo de 20 piezas. El tiempo de entrega será de 2 a 3 semanas a partir de la recepción de la orden de compra; estos pedidos no admiten cancelaciones.</div>
+                    <table class="cond-datos">
+                        <tr>
+                            <td class="cond-datos__celda cond-datos__celda--izq">
+                                <table class="cond-dato">
+                                    <tr>
+                                        <td>
+                                            <div class="cond-dato__valor">20 piezas</div>
+                                            <div class="cond-dato__etiqueta">Pedido mínimo</div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td class="cond-datos__celda">
+                                <table class="cond-dato">
+                                    <tr>
+                                        <td>
+                                            <div class="cond-dato__valor">2 a 3 semanas</div>
+                                            <div class="cond-dato__etiqueta">A partir de la orden de compra</div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                            <td class="cond-datos__celda cond-datos__celda--der">
+                                <table class="cond-dato">
+                                    <tr>
+                                        <td>
+                                            <div class="cond-dato__valor">Sin cancelaciones</div>
+                                            <div class="cond-dato__etiqueta">Una vez recibida la orden</div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="pie">
+        <tr>
+            <td>
+                <div class="pie__marca"><?= escaparValores($negocio->nombre) ?></div>
+                <div class="pie__contacto"><?= escaparValores(implode(' · ', $contacto)) ?></div>
+            </td>
+            <td class="pie__centro">
+                <div class="pie__aviso"><?= escaparValores($leyendaIva) ?></div>
+                <div class="pie__acceso">Ventas de contado · Compra mínima según zona de entrega</div>
+            </td>
+            <td class="pie__pagina">Página <?= escaparValores($paginaCondiciones) ?></td>
+        </tr>
+    </table>
+</div>
 
 </body>
 </html>

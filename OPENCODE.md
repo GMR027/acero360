@@ -187,9 +187,12 @@ SECCION AÑADIDA — Catálogo y listas 2026 (2026-12-01)
   imagen (diseño/foto lista) con foto, código, categoría y nombre; no lleva
   costos, precios, IVA ni solicitud de acceso al portal. La retícula se adapta
   al número de productos y los huecos se completan con la tarjeta de calidad.
-- Lista de precios: **tabloide vertical de dos hojas**. La primera lleva todos
-  los productos y precios de lista + IVA; la segunda es la hoja del portal de
-  clientes, con URL, QR, pasos y solicitud de acceso por WhatsApp.
+- Lista de precios: **tabloide vertical de tres hojas** (dos si el negocio no
+  tiene portal). La primera lleva todos los productos y precios de lista + IVA;
+  la segunda es la hoja del portal de clientes, con URL, QR, pasos y solicitud
+  de acceso por WhatsApp; la tercera reúne las notas comerciales: precios +
+  IVA 16%, ventas de contado, compra mínima para distribuidores por zona de
+  entrega y condiciones para registros o tapas metálicas fuera de catálogo.
 - Portales: Soluciones en Acero permite hacer pedidos en
   `https://solucionesenacero.iguzman.com.mx/`; Canastillas de la Baja permite
   consultar pedidos en `https://www.canastillasdelabaja.com/` y aclara que ahí

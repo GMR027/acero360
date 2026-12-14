@@ -322,8 +322,8 @@ try {
     comprobar('página tabloide vertical (792 × 1224 pt)',
       Math.round(lista.ancho) === 792 && Math.round(lista.alto) === 1224,
       `${lista.ancho} × ${lista.alto} pt`);
-    comprobar('la lista incluye su hoja de precios y su hoja de portal',
-      lista.paginas === 2,
+    comprobar('la lista incluye precios, portal y condiciones comerciales',
+      lista.paginas === 3,
       `${lista.paginas} páginas`);
     comprobar('incluye el negocio elegido', planoNormal.includes(normalizar(nombreEmpresaLista)));
     comprobar('incluye la leyenda de IVA', /\bIVA\b/.test(planoLista));
@@ -334,6 +334,26 @@ try {
     comprobar('incluye la URL del portal de Soluciones',
       planoNormal.includes('solucionesenacero.iguzman.com.mx'));
     comprobar('incluye la solicitud de acceso', planoNormal.includes('solicita tu acceso'));
+    comprobar('incluye las notas comerciales de la lista',
+      planoNormal.includes('notas comerciales')
+        && planoNormal.includes('ventas de contado')
+        && planoNormal.includes('no incluyen iva')
+        && planoNormal.includes('16%'));
+    comprobar('incluye la compra mínima por zona de entrega',
+      [
+        'taller camino real',
+        'zona urbana de la paz',
+        'todos santos, pescadero, el sargento y los barriles',
+        'cabo san lucas y san jose del cabo',
+        'ciudad constitucion',
+        'loreto',
+      ].every((zona) => planoNormal.includes(zona))
+        && ['10 piezas', '15 piezas', '25 piezas', '50 piezas', '100 piezas', '150 piezas']
+          .every((minimo) => planoNormal.includes(minimo)));
+    comprobar('incluye las condiciones para medidas fuera de catálogo',
+      planoNormal.includes('pedido minimo de 20 piezas')
+        && planoNormal.includes('2 a 3 semanas')
+        && planoNormal.includes('no admiten cancelaciones'));
   }
 
   if (portalCanastillas) {
@@ -350,8 +370,8 @@ try {
       comprobar('Canastillas usa tabloide vertical',
         Math.round(listaCanastillas.ancho) === 792 && Math.round(listaCanastillas.alto) === 1224,
         `${listaCanastillas.ancho} × ${listaCanastillas.alto} pt`);
-      comprobar('Canastillas incluye su lista y su hoja de portal',
-        listaCanastillas.paginas === 2,
+      comprobar('Canastillas incluye su lista, su portal y sus condiciones',
+        listaCanastillas.paginas === 3,
         `${listaCanastillas.paginas} páginas`);
       comprobar('incluye el negocio de Canastillas', planoCanastillas.includes(normalizar(nombreCanastillas)));
       comprobar('incluye la consulta de pedidos en línea',
@@ -362,6 +382,10 @@ try {
         planoCanastillas.includes('no se realizan pedidos'));
       comprobar('incluye la solicitud de acceso de Canastillas',
         planoCanastillas.includes('solicita tu acceso'));
+      comprobar('incluye las notas comerciales en Canastillas',
+        planoCanastillas.includes('ventas de contado')
+          && planoCanastillas.includes('150 piezas')
+          && planoCanastillas.includes('no admiten cancelaciones'));
     }
   }
 
