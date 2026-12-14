@@ -7,12 +7,12 @@
  *
  *   1. La lista: todos los productos activos con foto, código, categoría,
  *      nombre, unidad y precio de lista. Los importes NO incluyen IVA (16%).
- *   2. El portal: una hoja oscura con la dirección del portal del negocio,
- *      un QR y los pasos para solicitar acceso. Soluciones en Acero permite
- *      hacer pedidos; Canastillas de la Baja sólo consulta pedidos.
- *   3. Condiciones comerciales y de entrega: precios + IVA, ventas de
+ *   2. Condiciones comerciales y de entrega: precios + IVA, ventas de
  *      contado, compra mínima por zona para distribuidores y pedidos de
  *      registros o tapas metálicas con medidas fuera de catálogo.
+ *   3. El portal: una hoja oscura con la dirección del portal del negocio,
+ *      un QR y los pasos para solicitar acceso. Soluciones en Acero permite
+ *      hacer pedidos; Canastillas de la Baja sólo consulta pedidos.
  *
  * dompdf sólo entiende un subconjunto de CSS: se maqueta con tablas, colores
  * sólidos y fuentes incrustadas. Las imágenes y el QR se insertan en base64
@@ -130,7 +130,8 @@ $zonasDistribuidores = [
     ['zona' => 'Ciudad Constitución', 'minimo' => '100'],
     ['zona' => 'Loreto', 'minimo' => '150'],
 ];
-$paginaCondiciones = $hayPortal ? '03' : '02';
+$paginaCondiciones = '02';
+$paginaPortal      = '03';
 
 /** Pinta una fila de producto. */
 $filaProducto = static function (array $producto, string $claseFila = '') use ($miniaturaBase64): string {
@@ -1157,155 +1158,7 @@ if ($lineasTexto === '') {
     </table>
 </div>
 
-<?php if ($hayPortal) : ?>
-    <div class="hoja">
-        <table class="portal">
-            <tr>
-                <td class="portal__pad">
-                    <table class="portal-cabecera">
-                        <tr>
-                            <td class="portal__logo">
-                                <div class="portal__logo-caja">
-                                    <?php if ($logo !== '') : ?>
-                                        <?= $logo ?>
-                                    <?php else : ?>
-                                        <strong style="font-size:14px;color:#0f1114"><?= escaparValores($negocio->nombre) ?></strong>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="portal__etiqueta"><?= escaparValores((string) $portal['etiqueta']) ?></div>
-                                <div class="portal__subetiqueta"><?= escaparValores((string) $negocio->nombre) ?></div>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <div class="portal__separador"></div>
-
-                    <h1 class="portal__titulo">
-                        <?php
-                        $palabras = preg_split('/\s+/', trim((string) $portal['titulo'])) ?: [];
-                        $lineas   = array_chunk($palabras, 2);
-                        $fuerte   = mb_strtolower((string) $portal['titulo_fuerte']);
-                        foreach ($lineas as $linea) {
-                            $partesLinea = [];
-                            foreach ($linea as $palabra) {
-                                $texto = escaparValores($palabra);
-                                if (mb_strtolower($palabra) === $fuerte) {
-                                    $texto = '<span class="naranja">' . $texto . '</span>';
-                                }
-                                $partesLinea[] = $texto;
-                            }
-                            echo implode(' ', $partesLinea) . '<br>';
-                        }
-                        ?>
-                    </h1>
-
-                    <div class="portal__subtitulo"><?= escaparValores((string) $portal['subtitulo']) ?></div>
-
-                    <table class="url">
-                        <tr>
-                            <td>
-                                <div class="url__etiqueta">Enlace oficial del portal</div>
-                                <div class="url__texto"><?= escaparValores((string) $portal['url_visible']) ?></div>
-                                <div class="url__nota">
-                                    <?= $esPedidos
-                                        ? 'Consulta precios, existencias y el estado de tus entregas.'
-                                        : 'Consulta el estado de tus pedidos y entregas.' ?>
-                                </div>
-                            </td>
-                            <td class="url__qr">
-                                <?php if ($qr !== '') : ?>
-                                    <img src="<?= $qr ?>" alt="Código QR del portal de <?= escaparValores((string) $negocio->nombre) ?>">
-                                <?php endif; ?>
-                                <div class="url__qr-texto">Escanea para entrar</div>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <?php if (!empty($portal['beneficios'])) : ?>
-                        <table class="beneficios">
-                            <tr>
-                                <?php foreach ($portal['beneficios'] as $beneficio) : ?>
-                                    <td><span class="beneficios__marca">+</span> <?= escaparValores((string) $beneficio) ?></td>
-                                <?php endforeach; ?>
-                            </tr>
-                        </table>
-                    <?php endif; ?>
-
-                    <table class="pasos">
-                        <tr>
-                            <?php foreach ($portal['pasos'] as $indice => $paso) : ?>
-                                <td class="paso">
-                                    <div class="paso__numero"><?= str_pad((string) ($indice + 1), 2, '0', STR_PAD_LEFT) ?></div>
-                                    <div class="paso__titulo"><?= escaparValores((string) $paso['titulo']) ?></div>
-                                    <div class="paso__texto"><?= escaparValores((string) $paso['texto']) ?></div>
-                                </td>
-                            <?php endforeach; ?>
-                        </tr>
-                    </table>
-
-                    <?php if (trim((string) ($portal['nota'] ?? '')) !== '') : ?>
-                        <table class="nota">
-                            <tr>
-                                <td>
-                                    <div class="nota__titulo">Aviso importante</div>
-                                    <div class="nota__texto"><?= escaparValores((string) $portal['nota']) ?></div>
-                                </td>
-                            </tr>
-                        </table>
-                    <?php endif; ?>
-
-                    <table class="acceso">
-                        <tr>
-                            <td>
-                                <div class="acceso__titulo">Solicita tu acceso</div>
-                                <div class="acceso__texto">Te damos usuario y contraseña para entrar a la plataforma.</div>
-                            </td>
-                            <td>
-                                <div class="acceso__telefono">
-                                    <a href="<?= escaparValores((string) $portal['whatsapp']) ?>" style="color:#0f1114;text-decoration:none;"><?= escaparValores((string) $portal['telefono_visible']) ?></a>
-                                </div>
-                                <div class="acceso__telefono-label">WhatsApp directo · Solicita tu acceso</div>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <?php
-                    $lineasPortal = array_values(array_filter(
-                        $categorias,
-                        static fn (string $categoria): bool => mb_stripos($categoria, 'prueba') === false
-                    ));
-                    if ($lineasPortal) :
-                        ?>
-                        <table class="portal-lineas">
-                            <tr>
-                                <td class="portal-lineas__etiqueta">Líneas disponibles</td>
-                                <td class="portal-lineas__texto"><?= escaparValores(implode(' · ', array_slice($lineasPortal, 0, 6))) ?></td>
-                            </tr>
-                        </table>
-                    <?php endif; ?>
-                </td>
-            </tr>
-            <tr>
-                <td class="portal__pie">
-                    <table class="portal-pie">
-                        <tr>
-                            <td>
-                                <div class="portal-pie__texto">
-                                    <?= escaparValores((string) $negocio->nombre) ?> · <?= escaparValores(implode(' · ', array_slice($contacto, 0, 3))) ?>
-                                </div>
-                            </td>
-                            <td class="portal-pie__pagina">Página 02</td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
-    </div>
-<?php endif; ?>
-
-<div class="hoja hoja--ultima">
+<div class="hoja<?= $hayPortal ? '' : ' hoja--ultima' ?>">
     <table class="barra-superior">
         <tr>
             <td class="barra-naranja"></td>
@@ -1465,6 +1318,154 @@ if ($lineasTexto === '') {
         </tr>
     </table>
 </div>
+
+<?php if ($hayPortal) : ?>
+    <div class="hoja hoja--ultima">
+        <table class="portal">
+            <tr>
+                <td class="portal__pad">
+                    <table class="portal-cabecera">
+                        <tr>
+                            <td class="portal__logo">
+                                <div class="portal__logo-caja">
+                                    <?php if ($logo !== '') : ?>
+                                        <?= $logo ?>
+                                    <?php else : ?>
+                                        <strong style="font-size:14px;color:#0f1114"><?= escaparValores($negocio->nombre) ?></strong>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="portal__etiqueta"><?= escaparValores((string) $portal['etiqueta']) ?></div>
+                                <div class="portal__subetiqueta"><?= escaparValores((string) $negocio->nombre) ?></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="portal__separador"></div>
+
+                    <h1 class="portal__titulo">
+                        <?php
+                        $palabras = preg_split('/\s+/', trim((string) $portal['titulo'])) ?: [];
+                        $lineas   = array_chunk($palabras, 2);
+                        $fuerte   = mb_strtolower((string) $portal['titulo_fuerte']);
+                        foreach ($lineas as $linea) {
+                            $partesLinea = [];
+                            foreach ($linea as $palabra) {
+                                $texto = escaparValores($palabra);
+                                if (mb_strtolower($palabra) === $fuerte) {
+                                    $texto = '<span class="naranja">' . $texto . '</span>';
+                                }
+                                $partesLinea[] = $texto;
+                            }
+                            echo implode(' ', $partesLinea) . '<br>';
+                        }
+                        ?>
+                    </h1>
+
+                    <div class="portal__subtitulo"><?= escaparValores((string) $portal['subtitulo']) ?></div>
+
+                    <table class="url">
+                        <tr>
+                            <td>
+                                <div class="url__etiqueta">Enlace oficial del portal</div>
+                                <div class="url__texto"><?= escaparValores((string) $portal['url_visible']) ?></div>
+                                <div class="url__nota">
+                                    <?= $esPedidos
+                                        ? 'Consulta precios, existencias y el estado de tus entregas.'
+                                        : 'Consulta el estado de tus pedidos y entregas.' ?>
+                                </div>
+                            </td>
+                            <td class="url__qr">
+                                <?php if ($qr !== '') : ?>
+                                    <img src="<?= $qr ?>" alt="Código QR del portal de <?= escaparValores((string) $negocio->nombre) ?>">
+                                <?php endif; ?>
+                                <div class="url__qr-texto">Escanea para entrar</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <?php if (!empty($portal['beneficios'])) : ?>
+                        <table class="beneficios">
+                            <tr>
+                                <?php foreach ($portal['beneficios'] as $beneficio) : ?>
+                                    <td><span class="beneficios__marca">+</span> <?= escaparValores((string) $beneficio) ?></td>
+                                <?php endforeach; ?>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+
+                    <table class="pasos">
+                        <tr>
+                            <?php foreach ($portal['pasos'] as $indice => $paso) : ?>
+                                <td class="paso">
+                                    <div class="paso__numero"><?= str_pad((string) ($indice + 1), 2, '0', STR_PAD_LEFT) ?></div>
+                                    <div class="paso__titulo"><?= escaparValores((string) $paso['titulo']) ?></div>
+                                    <div class="paso__texto"><?= escaparValores((string) $paso['texto']) ?></div>
+                                </td>
+                            <?php endforeach; ?>
+                        </tr>
+                    </table>
+
+                    <?php if (trim((string) ($portal['nota'] ?? '')) !== '') : ?>
+                        <table class="nota">
+                            <tr>
+                                <td>
+                                    <div class="nota__titulo">Aviso importante</div>
+                                    <div class="nota__texto"><?= escaparValores((string) $portal['nota']) ?></div>
+                                </td>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+
+                    <table class="acceso">
+                        <tr>
+                            <td>
+                                <div class="acceso__titulo">Solicita tu acceso</div>
+                                <div class="acceso__texto">Te damos usuario y contraseña para entrar a la plataforma.</div>
+                            </td>
+                            <td>
+                                <div class="acceso__telefono">
+                                    <a href="<?= escaparValores((string) $portal['whatsapp']) ?>" style="color:#0f1114;text-decoration:none;"><?= escaparValores((string) $portal['telefono_visible']) ?></a>
+                                </div>
+                                <div class="acceso__telefono-label">WhatsApp directo · Solicita tu acceso</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <?php
+                    $lineasPortal = array_values(array_filter(
+                        $categorias,
+                        static fn (string $categoria): bool => mb_stripos($categoria, 'prueba') === false
+                    ));
+                    if ($lineasPortal) :
+                        ?>
+                        <table class="portal-lineas">
+                            <tr>
+                                <td class="portal-lineas__etiqueta">Líneas disponibles</td>
+                                <td class="portal-lineas__texto"><?= escaparValores(implode(' · ', array_slice($lineasPortal, 0, 6))) ?></td>
+                            </tr>
+                        </table>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <tr>
+                <td class="portal__pie">
+                    <table class="portal-pie">
+                        <tr>
+                            <td>
+                                <div class="portal-pie__texto">
+                                    <?= escaparValores((string) $negocio->nombre) ?> · <?= escaparValores(implode(' · ', array_slice($contacto, 0, 3))) ?>
+                                </div>
+                            </td>
+                            <td class="portal-pie__pagina">Página <?= escaparValores($paginaPortal) ?></td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </div>
+<?php endif; ?>
 
 </body>
 </html>

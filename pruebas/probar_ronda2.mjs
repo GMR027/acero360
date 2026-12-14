@@ -339,6 +339,10 @@ try {
         && planoNormal.includes('ventas de contado')
         && planoNormal.includes('no incluyen iva')
         && planoNormal.includes('16%'));
+    comprobar('las notas comerciales van en la página 2, antes del portal',
+      planoNormal.indexOf('notas comerciales') < planoNormal.indexOf('haz tus pedidos en linea')
+        && planoNormal.includes('pagina 02')
+        && planoNormal.includes('pagina 03'));
     comprobar('incluye la compra mínima por zona de entrega',
       [
         'taller camino real',
@@ -386,6 +390,8 @@ try {
         planoCanastillas.includes('ventas de contado')
           && planoCanastillas.includes('150 piezas')
           && planoCanastillas.includes('no admiten cancelaciones'));
+      comprobar('las notas comerciales van antes del portal de Canastillas',
+        planoCanastillas.indexOf('notas comerciales') < planoCanastillas.indexOf('ve tus pedidos en linea'));
     }
   }
 

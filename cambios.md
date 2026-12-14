@@ -2297,7 +2297,7 @@ El acta de entrega no descargaba nada en la app Android, aunque en el navegador 
 
 ### Notas comerciales en la lista de precios (2026-12-14)
 
-- **Tercera hoja en `templates/pdfListaPrecios.php`:** después de la lista de productos y de la hoja del portal se agrega una hoja tabloide de «Notas comerciales» (página 03; página 02 si el negocio no tiene portal). Mantiene la dirección visual: cabecera oscura, tarjetas numeradas, acentos naranja y azul acero, y pie con la leyenda de IVA.
+- **Segunda hoja en `templates/pdfListaPrecios.php`:** después de la lista de productos y antes de la hoja del portal va la hoja tabloide de «Notas comerciales» (página 02; el portal pasa a la página 03). Si el negocio no tiene portal, las notas son la última hoja. Mantiene la dirección visual: cabecera oscura, tarjetas numeradas, acentos naranja y azul acero, y pie con la leyenda de IVA.
 - **Contenido:** 01 precios de lista en MXN + IVA 16%; 02 ventas de contado; 03 compra mínima para distribuidores según zona de entrega (Taller Camino Real 10 piezas, zona urbana de La Paz 15, Todos Santos/Pescadero/El Sargento/Los Barriles 25, Cabo San Lucas/San José del Cabo 50, Ciudad Constitución 100 y Loreto 150); 04 registros y tapas metálicas con medida distinta al catálogo (mínimo 20 piezas, entrega de 2 a 3 semanas desde la orden de compra y sin cancelaciones).
 - **Pruebas y documentación:** `pruebas/probar_ronda2.mjs` verifica las tres hojas y el contenido de las notas en ambos negocios. Se actualizaron `MANUAL_USUARIO.md`, `includes/manual.php`, `OPENCODE.md`, `cambios/documentacion.md`, `templates/modalListaPrecios.php` y `views/admin/productos/listaPrecios.php`.
 - **Sin migraciones de base de datos.**
